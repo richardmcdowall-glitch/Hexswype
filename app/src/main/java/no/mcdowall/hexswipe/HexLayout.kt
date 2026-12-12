@@ -50,7 +50,7 @@ object HexLayout {
 
     /**
      * Letter page. Hold a key for the small character shown on it:
-     * numbers on q-p as on a normal keyboard, ø on o, å/æ on a, " on p, ( ) on l, + - * / on d, % @ on m.
+     * numbers on q-p as on a normal keyboard, ø on o, å/æ on a, " on p, ( ) on l, + - on d, * / on m, = on j, @ on v.
      */
     fun letters(norwegian: Boolean = false): List<Key> {
         val k = mutableListOf<Key>()
@@ -81,16 +81,17 @@ object HexLayout {
         k += Key(KType.SPLIT, "?", offX(5), cy(2), hold = "'", top = "!", bottom = "?")
         k += Key(KType.SHIFT, "⇧", 0.25f, cy(2), edge = true)
         k += Key(KType.DELETE, "⌫", 6.75f, cy(2), edge = true)
-        // Row 3: z s d n m j k   (symbol groups on d and m)
+        // Row 3: z s d n m j k
         k += letter("z", fullX(0), 3)
         k += letter("s", fullX(1), 3)
-        k += letter("d", fullX(2), 3, "+", "-", "*", "/")
+        k += letter("d", fullX(2), 3, "+", "-")
         k += letter("n", fullX(3), 3)
-        k += letter("m", fullX(4), 3, "%", "@")
-        k += letter("j", fullX(5), 3)
+        k += letter("m", fullX(4), 3, "*", "/")
+        k += letter("j", fullX(5), 3, "=")
         k += letter("k", fullX(6), 3)
         // Row 4: x c v b [emoji/123] [enter]
-        listOf("x", "c", "v").forEachIndexed { c, ch -> k += letter(ch, offX(c), 4) }
+        listOf("x", "c").forEachIndexed { c, ch -> k += letter(ch, offX(c), 4) }
+        k += letter("v", offX(2), 4, "@")
         k += letter("b", offX(3), 4, ":")
         k += Key(KType.MODE, "123", offX(4), cy(4), top = "😊", bottom = "123")
         k += Key(KType.ENTER, "⏎", offX(5), cy(4))
