@@ -35,7 +35,8 @@ interface KeyboardActions {
     fun onShift()
     fun onSymbols()
     fun onLetters()
-    fun onSwitchKeyboard()
+    fun onEmojiPanel()
+    fun onEmoji(emoji: String)
     fun onCandidate(index: Int)
     fun onLanguage()
 }
@@ -52,6 +53,14 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         set(v) { field = v; invalidate() }
     var languageLabel = "EN"
         set(v) { field = v; invalidate() }
+    var emojiMode = false
+        set(v) {
+            if (v && !field) emojiPage = if (emojiRecents.isNotEmpty()) -1 else 0
+            field = v; invalidate()
+        }
+    var emojiRecents: List<String> = emptyList()
+        set(v) { field = v; invalidate() }
+    private var emojiPage = 0                      // -1 = recently used
 
     // ---- geometry ----
     private var u = 1f            // pixels per key unit
@@ -77,7 +86,11 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private val cEnter = Color.rgb(74, 108, 247)
 
     // ---- touch state ----
-    private enum class Mode { NONE, KEY, SWIPE, SPACE_DRAG, DELETE, DELETE_DRAG, DONE, BAR, CHOOSER }
+    private enum class Mode { NONE, KEY, SWIPE, SPACE_DRAG, DELETE, DELETE_DRAG, DONE, BAR, CHOOSER, EMOJI }
+
+    // what a touch on the emoji panel hit
+    private class EmojiTarget(val kind: Int, val value: String = "", val page: Int = 0, val rect: RectF)
+    private var emojiTarget: EmojiTarget? = null
     private var mode = Mode.NONE
     private var pointerId = -1
     private var downKey: Key? = null
@@ -138,6 +151,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     override fun onDraw(canvas: Canvas) {
         canvas.drawColor(Color.BLACK)
         drawBar(canvas)
+        if (emojiMode) { drawEmoji(canvas); return }
         for (k in keys) drawKey(canvas, k)
         if (mode == Mode.SWIPE && path.size >= 4) {
             trail.reset()
@@ -147,6 +161,78 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             canvas.drawPath(trail, trailPaint)
         }
         if (mode == Mode.CHOOSER) drawChooser(canvas)
+    }
+
+    // ---------------------------------------------------------------- emoji panel
+
+    private val EM_EMOJI = 0
+    private val EM_TAB = 1
+    private val EM_ABC = 2
+    private val EM_DEL = 3
+
+    private fun emojiList(): List<String> =
+        if (emojiPage < 0) emojiRecents else EmojiData.pages[emojiPage].second
+
+    /** All touch targets of the emoji panel, in pixels. */
+    private fun emojiTargets(): List<EmojiTarget> {
+        val out = ArrayList<EmojiTarget>()
+        val panelH = HexLayout.HEIGHT * u
+        val rowH = 0.8f * u
+        val gridH = panelH - rowH
+        val cellW = width / 8f
+        val cellH = gridH / 5f
+        emojiList().take(40).forEachIndexed { i, e ->
+            val l = (i % 8) * cellW
+            val t = barH + (i / 8) * cellH
+            out += EmojiTarget(EM_EMOJI, e, rect = RectF(l, t, l + cellW, t + cellH))
+        }
+        val top = barH + gridH
+        val sideW = width * 0.14f
+        out += EmojiTarget(EM_ABC, rect = RectF(0f, top, sideW, top + rowH))
+        out += EmojiTarget(EM_DEL, rect = RectF(width - sideW, top, width.toFloat(), top + rowH))
+        val tabs = listOf("🕘") + EmojiData.pages.map { it.first }
+        val tabW = (width - 2 * sideW) / tabs.size
+        tabs.forEachIndexed { i, icon ->
+            val l = sideW + i * tabW
+            out += EmojiTarget(EM_TAB, icon, page = i - 1, rect = RectF(l, top, l + tabW, top + rowH))
+        }
+        return out
+    }
+
+    private fun drawEmoji(canvas: Canvas) {
+        val targets = emojiTargets()
+        val pressedT = emojiTarget
+        val size = textPaint.textSize
+        for (t in targets) {
+            val r = t.rect
+            val pressedHere = pressedT != null && pressedT.rect == r
+            when (t.kind) {
+                EM_EMOJI -> {
+                    if (pressedHere) { keyPaint.color = cKeyPressed; canvas.drawRoundRect(r, 0.1f * u, 0.1f * u, keyPaint) }
+                    textPaint.textSize = 0.5f * u
+                    canvas.drawText(t.value, r.centerX(), r.centerY() - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
+                }
+                EM_TAB -> {
+                    if (t.page == emojiPage || pressedHere) {
+                        keyPaint.color = if (pressedHere) cKeyPressed else cKey
+                        canvas.drawRoundRect(RectF(r.left + 3, r.top + 6, r.right - 3, r.bottom - 6), 0.12f * u, 0.12f * u, keyPaint)
+                    }
+                    textPaint.textSize = 0.34f * u
+                    canvas.drawText(t.value, r.centerX(), r.centerY() - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
+                }
+                else -> {
+                    keyPaint.color = if (pressedHere) cKeyPressed else cKey
+                    canvas.drawRoundRect(RectF(r.left + 6, r.top + 6, r.right - 6, r.bottom - 6), 0.15f * u, 0.15f * u, keyPaint)
+                    textPaint.textSize = 0.32f * u
+                    val label = if (t.kind == EM_ABC) "ABC" else "⌫"
+                    canvas.drawText(label, r.centerX(), r.centerY() - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
+                }
+            }
+        }
+        if (emojiPage < 0 && emojiRecents.isEmpty()) {
+            canvas.drawText("Recently used emoji will appear here", width / 2f, barH + u, smallPaint)
+        }
+        textPaint.textSize = size
     }
 
     private fun drawChooser(canvas: Canvas) {
@@ -316,6 +402,19 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         val y = e.getY(index)
         downTime = SystemClock.uptimeMillis()
         if (y < barH) { mode = Mode.BAR; downX = x; return }
+        if (emojiMode) {
+            val t = emojiTargets().firstOrNull { it.rect.contains(x, y) } ?: return
+            emojiTarget = t
+            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            if (t.kind == EM_DEL) {
+                mode = Mode.DELETE
+                uiHandler.postDelayed(repeatDelete, 420)
+            } else {
+                mode = Mode.EMOJI
+            }
+            invalidate()
+            return
+        }
         downX = ux(x); downY = uy(y)
         val k = HexLayout.hit(keys, downX, downY) ?: return
         downKey = k
@@ -425,6 +524,13 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         when (mode) {
             Mode.BAR -> barTap(downX)
             Mode.CHOOSER -> actions.onText(choices[choice])
+            Mode.EMOJI -> emojiTarget?.let { t ->
+                when (t.kind) {
+                    EM_EMOJI -> actions.onEmoji(t.value)
+                    EM_TAB -> { emojiPage = t.page; invalidate() }
+                    EM_ABC -> actions.onLetters()
+                }
+            }
             Mode.SWIPE -> actions.onSwipe(path.toFloatArray())
             Mode.KEY -> if (k != null) tap(k)
             Mode.DELETE -> if (!repeating) actions.onDeleteTap()
@@ -448,7 +554,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             }
             KType.CHAR -> actions.onText(k.label)
             KType.SPLIT -> actions.onText((if (downY < k.cy) k.top else k.bottom) ?: k.label)
-            KType.MODE -> if (downY < k.cy) actions.onSwitchKeyboard() else actions.onSymbols()
+            KType.MODE -> if (downY < k.cy) actions.onEmojiPanel() else actions.onSymbols()
             KType.ABC -> actions.onLetters()
             KType.SPACE -> actions.onSpace()
             KType.SHIFT -> if (k.label.isNotEmpty()) actions.onShift()
@@ -479,6 +585,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         repeating = false
         preview = null
         choices = emptyList()
+        emojiTarget = null
         invalidate()
     }
 

@@ -2,7 +2,6 @@ package no.mcdowall.hexswipe
 
 import android.content.Context
 import android.inputmethodservice.InputMethodService
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
@@ -10,7 +9,6 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
 import java.util.concurrent.Executors
 
 class HexKeyboardService : InputMethodService(), KeyboardActions {
@@ -18,6 +16,8 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     private lateinit var view: HexKeyboardView
     private var norwegian = false
     private var symbols = false
+    private var emoji = false
+    private var recentEmoji: List<String> = emptyList()
     private var shift = 0
     private var lastShiftTap = 0L
     private var lastSpace = 0L
@@ -50,6 +50,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         norwegian = prefs().getBoolean("norwegian", false)
         loadDecoder(norwegian)
         loadLearned()
+        recentEmoji = (prefs().getString("recent_emoji", "") ?: "").split(" ").filter { it.isNotEmpty() }
     }
 
     private fun lang(): LangData? = synchronized(langs) { langs[norwegian] }
@@ -93,6 +94,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         symbols = false
+        emoji = false
         composing = null
         options = emptyList()
         lastCorrection = null
@@ -133,7 +135,9 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
 
     private fun applyLayout() {
         if (!::view.isInitialized) return
-        view.keys = if (symbols) HexLayout.symbols() else HexLayout.letters()
+        view.keys = if (symbols) HexLayout.symbols() else HexLayout.letters(norwegian)
+        view.emojiRecents = recentEmoji
+        view.emojiMode = emoji
         view.languageLabel = if (norwegian) "NO" else "EN"
         view.shiftState = if (symbols) 0 else shift
         view.candidates = options
@@ -484,24 +488,32 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     override fun onSymbols() {
         commitComposing()
         symbols = true
+        emoji = false
         applyLayout()
     }
 
     override fun onLetters() {
         symbols = false
+        emoji = false
         applyLayout()
         updateAutoCaps()
     }
 
-    override fun onSwitchKeyboard() {
+    override fun onEmojiPanel() {
         commitComposing()
-        if (Build.VERSION.SDK_INT >= 28) {
-            if (!switchToNextInputMethod(false)) showPicker()
-        } else showPicker()
+        lastCorrection = null
+        emoji = true
+        applyLayout()
     }
 
-    private fun showPicker() {
-        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
+    override fun onEmoji(emoji: String) {
+        val ic = currentInputConnection ?: return
+        commitComposing()
+        lastCorrection = null
+        ic.commitText(emoji, 1)
+        recentEmoji = (listOf(emoji) + recentEmoji.filter { it != emoji }).take(40)
+        prefs().edit().putString("recent_emoji", recentEmoji.joinToString(" ")).apply()
+        // keep the current page in place; recents refresh next time the panel opens
     }
 
     override fun onLanguage() {
