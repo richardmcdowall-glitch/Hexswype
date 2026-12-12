@@ -25,7 +25,7 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 Swiping passes over o for ø and a for å/æ; the suggestion bar offers the other spelling (for / før).
 
 ## Languages and learning
-- English and Norwegian work at the same time for swiping, suggestions and autocorrect; EN/NO decides which ranks first, the voice language, and English "i" → "I".
+- EN/NO picks the language for the suggestion bar: completions, next words, autocorrect fixes and swipe alternatives. The first swipe result can be either language, and correct words in the other language are never "fixed". EN/NO also sets the voice language and English "i" → "I".
 - Words you use often rank higher. Word pairs you type are learned for next-word suggestions.
 - Next-word starter lists: top English word pairs from Google Books (orgtre/google-books-ngram-frequency); Norwegian pairs counted from the UD Norwegian Bokmål treebank.
 - After a space, ". , ! ? : ;" moves in front of the space ("word ." → "word. ").

@@ -29,14 +29,10 @@ class NextWords(english: InputStream, norwegian: InputStream) {
         }
     }
 
-    /** The active language's starter pairs rank above the other language's. */
-    fun suggest(prev: String, limit: Int, norwegianFirst: Boolean): List<String> {
+    /** Starter pairs come only from the active language; your own pairs from both. */
+    fun suggest(prev: String, limit: Int, norwegian: Boolean): List<String> {
         val scores = HashMap<String, Float>()
-        val first = if (norwegianFirst) 1 else 0
-        for (lang in 0..1) {
-            val bonus = if (lang == first) 0.5f else 0f
-            starter[lang][prev]?.forEach { (w, s) -> scores[w] = maxOf(scores[w] ?: 0f, s + bonus) }  // 0..1.5
-        }
+        starter[if (norwegian) 1 else 0][prev]?.forEach { (w, s) -> scores[w] = s }   // 0..1
         learned[prev]?.forEach { (w, c) -> scores[w] = (scores[w] ?: 0f) + 1.5f + c } // yours win
         return scores.entries.sortedByDescending { it.value }.take(limit).map { it.key }
     }

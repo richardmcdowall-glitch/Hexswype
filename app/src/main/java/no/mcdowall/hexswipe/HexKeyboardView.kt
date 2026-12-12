@@ -8,7 +8,6 @@ import android.graphics.CornerPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -84,7 +83,6 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private val hexPaint = Paint(Paint.ANTI_ALIAS_FLAG)    // keys, with softened corners
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE; textAlign = Paint.Align.CENTER
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
     private val smallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(135, 135, 142); textAlign = Paint.Align.CENTER }
     private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -153,7 +151,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         padX = 0.05f * u
         barH = 0.62f * u
         trailPaint.strokeWidth = 0.09f * u
-        letterSize = 0.42f * u
+        letterSize = 0.38f * u
         textPaint.textSize = letterSize
         smallPaint.textSize = 0.2f * u
         hexPaint.pathEffect = CornerPathEffect(0.09f * u)

@@ -90,6 +90,8 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
 
     private fun prefs() = getSharedPreferences("hexswipe", Context.MODE_PRIVATE)
 
+    private fun activeLang() = if (norwegian) Lexicon.NO else Lexicon.EN
+
     private fun boostFor(count: Int) = min(2f, 0.5f * (ln(1f + count) / ln(2f)))
 
     /** Build the merged dictionary in the background; the old one keeps working until it's ready. */
@@ -104,7 +106,10 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             pos['ø'] = pos.getValue('o'); pos['å'] = pos.getValue('a'); pos['æ'] = pos.getValue('a')
             val en = assets.open("words_en.txt").use { Lexicon.read(it) }
             val no = assets.open("words_nb.txt").use { Lexicon.read(it) }
-            val lex = Lexicon(if (primaryNo) Lexicon.merge(no, en) else Lexicon.merge(en, no))
+            val lex = Lexicon(
+                if (primaryNo) Lexicon.merge(no, Lexicon.NO, en, Lexicon.EN)
+                else Lexicon.merge(en, Lexicon.EN, no, Lexicon.NO)
+            )
             for (w in learnedCopy) lex.add(w, 4.5f)
             for ((w, c) in usageCopy) lex.boost[w] = boostFor(c)
             val d = LangData(lex, SwipeDecoder(lex, pos), Corrector(lex, pos))
@@ -296,7 +301,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         val lower = word.lowercase()
         if (lower in learned) return null
         if (word[0].isUpperCase() && !atSentenceStart(before)) return null                // a name
-        val fixed = d.corrector.correct(lower)
+        val fixed = d.corrector.correct(lower, activeLang())
             ?: lower.takeIf { !norwegian && (it == "i" || it.startsWith("i'")) }
             ?: return null
         val out = matchCase(fixed, word)
@@ -342,7 +347,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             }
             if (fix != null) add(fix, fix)
             add(word, if (known || fix == null) word else "“$word”")
-            for (c in d.lex.completions(lower, 3)) add(matchCase(c, word), matchCase(c, word))
+            for (c in d.lex.completions(lower, 3, activeLang())) add(matchCase(c, word), matchCase(c, word))
             main.post {
                 if (gen != generation || composing != null || listening) return@post
                 showTyping(word, opts, shown, fix != null)
@@ -405,7 +410,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         val dec = data?.decoder ?: return
         lastCorrection = null
         spaceJustTyped = false
-        val words = dec.decode(path)
+        val words = dec.decode(path, 4, activeLang())
         if (words.isEmpty()) return
         val hadComposing = composing != null
         ic.beginBatchEdit()

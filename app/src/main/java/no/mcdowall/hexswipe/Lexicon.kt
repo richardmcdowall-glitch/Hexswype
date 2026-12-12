@@ -9,37 +9,41 @@ import kotlin.math.min
  * Word list, most common first. Holds both languages merged; the active
  * language ranks a little higher. [boost] adds what has been learned from use.
  */
-class Lexicon(entries: List<Pair<String, Float>>) {
+class Lexicon(entries: List<Triple<String, Float, Int>>) {
     val words = ArrayList<String>(80000)
     val zipf = ArrayList<Float>(80000)          // Zipf frequency, ~1 (rare) to ~8 (very common)
+    private val langs = ArrayList<Int>(80000)   // EN and/or NO bits
     val boost = HashMap<String, Float>()        // extra rank from your own use
     private val index = HashMap<String, Int>(120000)
 
     init {
-        for ((w, z) in entries) add(w, z)
+        for ((w, z, l) in entries) add(w, z, l)
     }
 
-    /** Adds a word; returns its index, or -1 if it was already there. */
-    fun add(w: String, z: Float): Int {
+    /** Adds a word; returns its index, or -1 if it was already there. Your own words count as both languages. */
+    fun add(w: String, z: Float, lang: Int = EN or NO): Int {
         if (index.containsKey(w)) return -1
         index[w] = words.size
         words += w
         zipf += z
+        langs += lang
         return words.size - 1
     }
+
+    fun inLang(i: Int, lang: Int) = (langs[i] and lang) != 0
 
     fun contains(w: String) = index.containsKey(w)
     fun indexOf(w: String): Int = index[w] ?: -1
     fun zipfOf(w: String): Float? = index[w]?.let { score(it) }
     fun score(i: Int): Float = zipf[i] + (boost[words[i]] ?: 0f)
 
-    /** Most likely words starting with [prefix] (lower case), excluding the prefix itself. */
-    fun completions(prefix: String, limit: Int): List<String> {
+    /** Most likely [lang] words starting with [prefix] (lower case), excluding the prefix itself. */
+    fun completions(prefix: String, limit: Int, lang: Int): List<String> {
         if (prefix.isEmpty()) return emptyList()
         val found = ArrayList<Int>()
         for (i in 0 until words.size) {
             val w = words[i]
-            if (w.length > prefix.length && w.startsWith(prefix)) {
+            if (w.length > prefix.length && w.startsWith(prefix) && inLang(i, lang)) {
                 found += i
                 if (found.size >= 60) break
             }
@@ -48,6 +52,9 @@ class Lexicon(entries: List<Pair<String, Float>>) {
     }
 
     companion object {
+        const val EN = 1
+        const val NO = 2
+
         fun read(input: InputStream): List<Pair<String, Float>> {
             val out = ArrayList<Pair<String, Float>>(40000)
             input.bufferedReader().useLines { lines ->
@@ -61,13 +68,33 @@ class Lexicon(entries: List<Pair<String, Float>>) {
             return out
         }
 
-        /** Both languages in one list; words from [other] rank [penalty] lower. */
-        fun merge(primary: List<Pair<String, Float>>, other: List<Pair<String, Float>>, penalty: Float = 0.6f):
-            List<Pair<String, Float>> {
-            val m = HashMap<String, Float>(100000)
-            for ((w, z) in primary) m[w] = maxOf(m[w] ?: -99f, z)
-            for ((w, z) in other) m[w] = maxOf(m[w] ?: -99f, z - penalty)
-            return m.entries.map { it.key to it.value }.sortedByDescending { it.second }
+        /**
+         * Both languages in one list; words from [other] rank [penalty] lower.
+         * Each word is tagged with its language(s). Word lists borrow from each other
+         * ("the" turns up in Norwegian text), so a word only counts for a language
+         * if it isn't far more common in the other one.
+         */
+        fun merge(
+            primary: List<Pair<String, Float>>, primaryLang: Int,
+            other: List<Pair<String, Float>>, otherLang: Int,
+            penalty: Float = 0.6f
+        ): List<Triple<String, Float, Int>> {
+            val zp = HashMap<String, Float>(60000)
+            val zo = HashMap<String, Float>(60000)
+            for ((w, f) in primary) if (!zp.containsKey(w)) zp[w] = f
+            for ((w, f) in other) if (!zo.containsKey(w)) zo[w] = f
+            val out = ArrayList<Triple<String, Float, Int>>(zp.size + zo.size)
+            for (w in zp.keys + zo.keys) {
+                val p = zp[w]
+                val o = zo[w]
+                var lang = 0
+                if (p != null && (o == null || p > o - 1f)) lang = lang or primaryLang
+                if (o != null && (p == null || o > p - 1f)) lang = lang or otherLang
+                val z = maxOf(p ?: -99f, (o ?: -99f) - penalty)
+                out += Triple(w, z, lang)
+            }
+            out.sortByDescending { it.second }
+            return out
         }
     }
 }
@@ -87,7 +114,7 @@ class Corrector(private val lex: Lexicon, private val keyPos: Map<Char, Pair<Flo
      * a missing apostrophe (dont -> don't) or a rare spelling close to a far
      * more common word (teh -> the, recieve -> receive).
      */
-    fun correct(typed: String): String? {
+    fun correct(typed: String, lang: Int = Lexicon.EN or Lexicon.NO): String? {
         val typedZipf = lex.zipfOf(typed)
         val n = typed.length
         val limit = when {
@@ -102,7 +129,7 @@ class Corrector(private val lex: Lexicon, private val keyPos: Map<Char, Pair<Flo
         val count = lex.words.size
         for (i in 0 until count) {
             val w = lex.words[i]
-            if (abs(w.length - n) > 2 || w == typed) continue
+            if (abs(w.length - n) > 2 || w == typed || !lex.inLang(i, lang)) continue
             val c = cost(typed, w, limit)
             if (c > limit) continue
             val z = lex.score(i)
