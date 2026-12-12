@@ -5,41 +5,70 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.min
 
-/** Word list for one language, most common words first. */
-class Lexicon(input: InputStream) {
-    val words = ArrayList<String>(40000)
-    val zipf = ArrayList<Float>(40000)          // Zipf frequency, ~1 (rare) to ~8 (very common)
-    private val index = HashMap<String, Int>(60000)
+/**
+ * Word list, most common first. Holds both languages merged; the active
+ * language ranks a little higher. [boost] adds what has been learned from use.
+ */
+class Lexicon(entries: List<Pair<String, Float>>) {
+    val words = ArrayList<String>(80000)
+    val zipf = ArrayList<Float>(80000)          // Zipf frequency, ~1 (rare) to ~8 (very common)
+    val boost = HashMap<String, Float>()        // extra rank from your own use
+    private val index = HashMap<String, Int>(120000)
 
     init {
-        input.bufferedReader().useLines { lines ->
-            for (line in lines) {
-                val tab = line.indexOf('\t')
-                if (tab <= 0) continue
-                val w = line.substring(0, tab)
-                val z = line.substring(tab + 1).toFloatOrNull() ?: continue
-                if (index.containsKey(w)) continue
-                index[w] = words.size
-                words += w
-                zipf += z
-            }
-        }
+        for ((w, z) in entries) add(w, z)
+    }
+
+    /** Adds a word; returns its index, or -1 if it was already there. */
+    fun add(w: String, z: Float): Int {
+        if (index.containsKey(w)) return -1
+        index[w] = words.size
+        words += w
+        zipf += z
+        return words.size - 1
     }
 
     fun contains(w: String) = index.containsKey(w)
-    fun zipfOf(w: String): Float? = index[w]?.let { zipf[it] }
+    fun indexOf(w: String): Int = index[w] ?: -1
+    fun zipfOf(w: String): Float? = index[w]?.let { score(it) }
+    fun score(i: Int): Float = zipf[i] + (boost[words[i]] ?: 0f)
 
-    /** Most common words starting with [prefix] (lower case), excluding the prefix itself. */
+    /** Most likely words starting with [prefix] (lower case), excluding the prefix itself. */
     fun completions(prefix: String, limit: Int): List<String> {
-        val out = ArrayList<String>(limit)
-        if (prefix.isEmpty()) return out
-        for (w in words) {
+        if (prefix.isEmpty()) return emptyList()
+        val found = ArrayList<Int>()
+        for (i in 0 until words.size) {
+            val w = words[i]
             if (w.length > prefix.length && w.startsWith(prefix)) {
-                out += w
-                if (out.size >= limit) break
+                found += i
+                if (found.size >= 60) break
             }
         }
-        return out
+        return found.sortedByDescending { score(it) }.take(limit).map { words[it] }
+    }
+
+    companion object {
+        fun read(input: InputStream): List<Pair<String, Float>> {
+            val out = ArrayList<Pair<String, Float>>(40000)
+            input.bufferedReader().useLines { lines ->
+                for (line in lines) {
+                    val tab = line.indexOf('\t')
+                    if (tab <= 0) continue
+                    val z = line.substring(tab + 1).toFloatOrNull() ?: continue
+                    out += line.substring(0, tab) to z
+                }
+            }
+            return out
+        }
+
+        /** Both languages in one list; words from [other] rank [penalty] lower. */
+        fun merge(primary: List<Pair<String, Float>>, other: List<Pair<String, Float>>, penalty: Float = 0.6f):
+            List<Pair<String, Float>> {
+            val m = HashMap<String, Float>(100000)
+            for ((w, z) in primary) m[w] = maxOf(m[w] ?: -99f, z)
+            for ((w, z) in other) m[w] = maxOf(m[w] ?: -99f, z - penalty)
+            return m.entries.map { it.key to it.value }.sortedByDescending { it.second }
+        }
     }
 }
 
@@ -70,13 +99,15 @@ class Corrector(private val lex: Lexicon, private val keyPos: Map<Char, Pair<Flo
         var best: String? = null
         var bestScore = -Float.MAX_VALUE
         var bestZipf = 0f
-        for (i in lex.words.indices) {
+        val count = lex.words.size
+        for (i in 0 until count) {
             val w = lex.words[i]
             if (abs(w.length - n) > 2 || w == typed) continue
             val c = cost(typed, w, limit)
             if (c > limit) continue
-            val score = -2f * c + 0.5f * lex.zipf[i]
-            if (score > bestScore) { bestScore = score; best = w; bestZipf = lex.zipf[i] }
+            val z = lex.score(i)
+            val score = -2f * c + 0.5f * z
+            if (score > bestScore) { bestScore = score; best = w; bestZipf = z }
         }
         if (best == null || typedZipf == null) return best
         val apostropheOnly = best.replace("'", "") == typed

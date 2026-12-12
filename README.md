@@ -13,15 +13,22 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | Delete key | tap | delete one character (or the whole word you just swiped) |
 | Delete key | hold | repeat delete |
 | Delete key | drag left | mark words to delete, more the further you go; release to delete, slide back to cancel |
-| Delete key | drag right | restore the last deleted text |
+| Delete key | drag up | restore the last deleted text |
 | Space | tap / double tap | space / ". " |
 | Space | drag left or right | move the cursor |
 | Shift | tap / double tap | next letter capital / caps lock |
 | Suggestion bar | tap a word | swap the swiped word |
-| Suggestion bar, right end | EN / NO | switch language |
+| Suggestion bar, left end | 🎤 | voice typing (English UK or Norwegian, follows EN/NO) |
+| Suggestion bar, right end | EN / NO | which language ranks first (both are always active) |
 | Bottom split key | top / bottom half | emoji panel / 123 page |
 
 Swiping passes over o for ø and a for å/æ; the suggestion bar offers the other spelling (for / før).
+
+## Languages and learning
+- English and Norwegian work at the same time for swiping, suggestions and autocorrect; EN/NO decides which ranks first, the voice language, and English "i" → "I".
+- Words you use often rank higher. Word pairs you type are learned for next-word suggestions.
+- Next-word starter lists: top English word pairs from Google Books (orgtre/google-books-ngram-frequency); Norwegian pairs counted from the UD Norwegian Bokmål treebank.
+- After a space, ". , ! ? : ;" moves in front of the space ("word ." → "word. ").
 
 ## Autocorrect
 - While you tap letters the bar shows: the fix space will make (first, bold), what you typed (in quotes if unknown), and completions.

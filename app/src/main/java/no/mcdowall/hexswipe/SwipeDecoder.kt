@@ -15,38 +15,35 @@ import kotlin.math.max
  * Score = Gaussian likelihood of both distances + word frequency.
  * Parameters were tuned by simulation on this exact hex layout.
  */
-class SwipeDecoder(lex: Lexicon, keyPos: Map<Char, Pair<Float, Float>>) {
+class SwipeDecoder(private val lex: Lexicon, private val keyPos: Map<Char, Pair<Float, Float>>) {
 
     private class Entry(
-        val word: String,
-        val logFreq: Float,
+        val lexIndex: Int,
         val loc: FloatArray,      // resampled template, x0 y0 x1 y1 ...
-        val shape: FloatArray,    // normalised template
         val length: Float,
         val fx: Float, val fy: Float,
         val lx: Float, val ly: Float
     )
 
-    private val entries = ArrayList<Entry>(40000)
+    private val entries = ArrayList<Entry>(80000)
 
     init {
-        for (i in lex.words.indices) {
-            val word = lex.words[i]
-            val pts = ArrayList<Float>()
-            for (c in word) {
-                val p = keyPos[c] ?: continue          // skip apostrophes etc.
-                val n = pts.size
-                if (n >= 2 && pts[n - 2] == p.first && pts[n - 1] == p.second) continue
-                pts += p.first; pts += p.second
-            }
-            if (pts.size < 4) continue                 // needs at least two different keys
-            val raw = pts.toFloatArray()
-            val loc = resample(raw)
-            entries += Entry(
-                word, lex.zipf[i] * LN10, loc, normalise(loc), pathLength(raw),
-                raw[0], raw[1], raw[raw.size - 2], raw[raw.size - 1]
-            )
+        for (i in lex.words.indices) add(i)
+    }
+
+    /** Make lexicon word [i] swipeable. */
+    fun add(i: Int) {
+        val word = lex.words[i]
+        val pts = ArrayList<Float>()
+        for (c in word) {
+            val p = keyPos[c] ?: continue          // skip apostrophes etc.
+            val n = pts.size
+            if (n >= 2 && pts[n - 2] == p.first && pts[n - 1] == p.second) continue
+            pts += p.first; pts += p.second
         }
+        if (pts.size < 4) return                    // needs at least two different keys
+        val raw = pts.toFloatArray()
+        entries += Entry(i, resample(raw), pathLength(raw), raw[0], raw[1], raw[raw.size - 2], raw[raw.size - 1])
     }
 
     /** [path] is x0 y0 x1 y1 ... in key units. Returns best words first. */
@@ -59,16 +56,17 @@ class SwipeDecoder(lex: Lexicon, keyPos: Map<Char, Pair<Float, Float>>) {
         val ex = path[path.size - 2]; val ey = path[path.size - 1]
 
         val best = ArrayList<Pair<Float, String>>()
-        for (e in entries) {
+        for (k in 0 until entries.size) {
+            val e = entries[k]
             if (hypot(e.fx - sx, e.fy - sy) > END_RADIUS) continue
             if (hypot(e.lx - ex, e.ly - ey) > END_RADIUS) continue
             if (abs(e.length - gl) > max(1.5f, 0.5f * gl)) continue
             val loc = meanDist(g, e.loc)
-            val shp = meanDist(gs, e.shape)
+            val shp = meanDist(gs, normalise(e.loc))
             val score = -(loc * loc) / (2 * SIGMA_LOC * SIGMA_LOC) -
                 (shp * shp) / (2 * SIGMA_SHAPE * SIGMA_SHAPE) +
-                BETA * e.logFreq
-            best += score to e.word
+                BETA * lex.score(e.lexIndex) * LN10
+            best += score to lex.words[e.lexIndex]
         }
         best.sortByDescending { it.first }
         val out = ArrayList<String>()

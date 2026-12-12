@@ -4,9 +4,11 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.CornerPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -39,6 +41,7 @@ interface KeyboardActions {
     fun onEmoji(emoji: String)
     fun onCandidate(index: Int)
     fun onLanguage()
+    fun onVoice()
 }
 
 @SuppressLint("ViewConstructor")
@@ -61,17 +64,29 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     var emojiRecents: List<String> = emptyList()
         set(v) { field = v; invalidate() }
     private var emojiPage = 0                      // -1 = recently used
+    var highlightFirst = false                     // first suggestion is an autocorrection (shown blue)
+        set(v) { field = v; invalidate() }
+    var listening = false                          // voice typing active
+        set(v) { field = v; invalidate() }
+    var barMessage: String? = null                 // voice / status text in the bar
+        set(v) { field = v; invalidate() }
 
     // ---- geometry ----
     private var u = 1f            // pixels per key unit
     private var barH = 1f         // suggestion bar height in px
     private var padX = 0f
     private val langW get() = 1.1f * u
+    private val micW get() = 0.95f * u
+    private var letterSize = 1f
 
     // ---- paints ----
     private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER }
-    private val smallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(170, 170, 175); textAlign = Paint.Align.CENTER }
+    private val hexPaint = Paint(Paint.ANTI_ALIAS_FLAG)    // keys, with softened corners
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE; textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
+    private val smallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(135, 135, 142); textAlign = Paint.Align.CENTER }
     private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
         color = Color.argb(200, 90, 150, 255)
@@ -80,7 +95,8 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private val trail = Path()
 
     private val cKey = Color.rgb(58, 58, 60)
-    private val cKeyPressed = Color.rgb(95, 95, 100)
+    private val cKeyPressed = Color.rgb(62, 84, 128)      // light blue tint
+    private val cAccent = Color.rgb(120, 160, 255)
     private val cSpace = Color.rgb(110, 110, 112)
     private val cSplitTop = Color.rgb(80, 80, 84)
     private val cEnter = Color.rgb(74, 108, 247)
@@ -137,8 +153,10 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         padX = 0.05f * u
         barH = 0.62f * u
         trailPaint.strokeWidth = 0.09f * u
-        textPaint.textSize = 0.38f * u
+        letterSize = 0.42f * u
+        textPaint.textSize = letterSize
         smallPaint.textSize = 0.2f * u
+        hexPaint.pathEffect = CornerPathEffect(0.09f * u)
     }
 
     private fun px(x: Float) = padX + x * u
@@ -161,6 +179,23 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             canvas.drawPath(trail, trailPaint)
         }
         if (mode == Mode.CHOOSER) drawChooser(canvas)
+        if (mode == Mode.KEY) drawBubble(canvas)
+    }
+
+    /** Letter preview above the thumb. */
+    private fun drawBubble(canvas: Canvas) {
+        val k = downKey ?: return
+        if (k.type != KType.LETTER && k.type != KType.CHAR) return
+        val cx = px(k.cx).coerceIn(0.45f * u, width - 0.45f * u)
+        val bottom = py(k.cy) - 0.42f * u
+        val top = maxOf(0f, bottom - 0.8f * u)
+        val r = RectF(cx - 0.4f * u, top, cx + 0.4f * u, top + 0.8f * u)
+        keyPaint.color = Color.rgb(85, 85, 92)
+        canvas.drawRoundRect(r, 0.14f * u, 0.14f * u, keyPaint)
+        val label = if (k.type == KType.LETTER && shiftState > 0) k.label.uppercase() else k.label
+        textPaint.textSize = 0.55f * u
+        canvas.drawText(label, r.centerX(), r.centerY() - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
+        textPaint.textSize = letterSize
     }
 
     // ---------------------------------------------------------------- emoji panel
@@ -251,33 +286,47 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         }
     }
 
+    private fun slotLeft() = micW + padX
+    private fun slotW() = (width - langW - padX - slotLeft()) / 3f
+
     private fun drawBar(canvas: Canvas) {
+        textPaint.textSize = 0.3f * u
         val mid = barH * 0.5f - (textPaint.descent() + textPaint.ascent()) / 2
-        // language button, right-hand side
+        // voice button, left
+        keyPaint.color = if (listening) Color.rgb(200, 60, 60) else cKey
+        val m = RectF(padX, barH * 0.14f, padX + micW, barH * 0.86f)
+        canvas.drawRoundRect(m, barH * 0.3f, barH * 0.3f, keyPaint)
+        canvas.drawText("🎤", m.centerX(), mid, textPaint)
+        // language button, right
         keyPaint.color = cKey
         val r = RectF(width - langW - padX, barH * 0.14f, width - padX, barH * 0.86f)
         canvas.drawRoundRect(r, barH * 0.3f, barH * 0.3f, keyPaint)
-        textPaint.textSize = 0.3f * u
         canvas.drawText(languageLabel, r.centerX(), mid, textPaint)
 
-        val p = preview
+        textPaint.textSize = 0.34f * u
+        val mid2 = barH * 0.5f - (textPaint.descent() + textPaint.ascent()) / 2
+        val areaL = slotLeft()
+        val areaW = width - langW - padX - areaL
+        val p = preview ?: barMessage
         if (p != null) {
-            textPaint.color = Color.rgb(255, 140, 130)
-            canvas.drawText(ellipsize(p, width - langW - 2 * padX), (width - langW) / 2f, mid, textPaint)
+            textPaint.color = if (preview != null) Color.rgb(255, 140, 130) else Color.rgb(200, 200, 205)
+            canvas.drawText(ellipsize(p, areaW * 0.96f), areaL + areaW / 2f, mid2, textPaint)
             textPaint.color = Color.WHITE
         } else if (candidates.isNotEmpty()) {
-            val slotW = (width - langW - padX) / 3f
+            val slotW = slotW()
             for (i in 0 until minOf(3, candidates.size)) {
                 textPaint.isFakeBoldText = i == 0
-                canvas.drawText(ellipsize(candidates[i], slotW * 0.92f), slotW * i + slotW / 2, mid, textPaint)
+                if (i == 0 && highlightFirst) textPaint.color = cAccent
+                canvas.drawText(ellipsize(candidates[i], slotW * 0.92f), areaL + slotW * i + slotW / 2, mid2, textPaint)
+                textPaint.color = Color.WHITE
                 textPaint.isFakeBoldText = false
                 if (i > 0) {
                     keyPaint.color = cKey
-                    canvas.drawRect(slotW * i - 1f, barH * 0.25f, slotW * i + 1f, barH * 0.75f, keyPaint)
+                    canvas.drawRect(areaL + slotW * i - 1f, barH * 0.25f, areaL + slotW * i + 1f, barH * 0.75f, keyPaint)
                 }
             }
         }
-        textPaint.textSize = 0.38f * u
+        textPaint.textSize = letterSize
     }
 
     private fun ellipsize(s: String, maxW: Float): String {
@@ -304,20 +353,23 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         val isPressed = pressed == k
         if (!k.edge) {
             hex(cx, cy, HexLayout.R * u * 0.95f)
-            keyPaint.color = when {
+            hexPaint.color = when {
                 k.type == KType.ENTER -> cEnter
                 isPressed -> cKeyPressed
                 k.type == KType.SPACE -> cSpace
                 else -> cKey
             }
-            canvas.drawPath(hexPath, keyPaint)
+            canvas.drawPath(hexPath, hexPaint)
             if (k.type == KType.SPLIT || k.type == KType.MODE) {
                 canvas.save()
                 canvas.clipRect(cx - u, cy - u, cx + u, cy)
-                keyPaint.color = if (isPressed) cKeyPressed else cSplitTop
-                canvas.drawPath(hexPath, keyPaint)
+                hexPaint.color = if (isPressed) cKeyPressed else cSplitTop
+                canvas.drawPath(hexPath, hexPaint)
                 canvas.restore()
             }
+        } else if (k.type == KType.SHIFT && k.label.isNotEmpty() && shiftState > 0) {
+            keyPaint.color = if (shiftState == 2) cEnter else Color.rgb(70, 90, 135)
+            canvas.drawCircle(cx, cy, 0.24f * u, keyPaint)
         } else if (isPressed) {
             keyPaint.color = cKeyPressed
             canvas.drawCircle(cx, cy, 0.22f * u, keyPaint)
@@ -350,19 +402,16 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 textPaint.textSize = 0.3f * u
                 canvas.drawText(k.top ?: "", cx, cy - 0.12f * u, textPaint)
                 canvas.drawText(k.bottom ?: "", cx, cy + 0.3f * u, textPaint)
-                textPaint.textSize = 0.38f * u
+                textPaint.textSize = letterSize
                 k.hold?.let { canvas.drawText(it, cx + 0.25f * u, cy + 0.18f * u, smallPaint) }
             }
             KType.SHIFT -> {
                 if (k.label.isNotEmpty()) {
-                    textPaint.color = if (shiftState > 0) Color.rgb(120, 170, 255) else Color.WHITE
                     canvas.drawText(k.label, cx, base, textPaint)
-                    if (shiftState == 2) canvas.drawRect(cx - 0.12f * u, cy + 0.2f * u, cx + 0.12f * u, cy + 0.24f * u, textPaint)
-                    textPaint.color = Color.WHITE
                 }
             }
             KType.DELETE, KType.ENTER, KType.ABC -> canvas.drawText(k.label, cx, base, textPaint)
-            KType.SPACE -> Unit
+            KType.SPACE -> canvas.drawText(languageLabel, cx, cy + 0.07f * u, smallPaint)
         }
     }
 
@@ -461,7 +510,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             }
             KType.DELETE -> {
                 if (repeating) return
-                if (dx < -0.3f || dx > 0.5f) {
+                if (dx < -0.3f || dy < -0.45f) {
                     uiHandler.removeCallbacks(repeatDelete)
                     mode = Mode.DELETE_DRAG
                 }
@@ -475,7 +524,8 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                             performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                             invalidate()
                         }
-                    } else if (dx > 0.5f) {
+                    } else if (dy < -0.45f) {
+                        // drag up: bring back what was deleted
                         deleteWords = 0
                         val r = actions.onRestorePreview()
                         restoreArmed = r != null
@@ -483,7 +533,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                         invalidate()
                     } else {
                         deleteWords = 0; restoreArmed = false
-                        preview = "cancel"
+                        preview = "release to cancel"
                         invalidate()
                     }
                 }
@@ -565,8 +615,9 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
 
     private fun barTap(x: Float) {
         if (x > width - langW - padX * 2) { actions.onLanguage(); return }
-        val slotW = (width - langW - padX) / 3f
-        val i = (x / slotW).toInt()
+        if (x < slotLeft()) { actions.onVoice(); return }
+        if (barMessage != null) return
+        val i = ((x - slotLeft()) / slotW()).toInt()
         if (i in candidates.indices) actions.onCandidate(i)
     }
 
