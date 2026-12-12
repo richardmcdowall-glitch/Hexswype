@@ -23,6 +23,12 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 
 Swiping passes over o for ø and a for å/æ; the suggestion bar offers the other spelling (for / før).
 
+## Autocorrect
+- While you tap letters the bar shows: the fix space will make (first, bold), what you typed (in quotes if unknown), and completions.
+- Space or . , ! ? : ; applies the fix. Delete straight afterwards undoes it and remembers your word.
+- Not applied to ALL-CAPS words, capitalised words mid-sentence (names), words with digits, passwords, emails or web addresses.
+- Turn it off in the HexSwipe app.
+
 ## Build
 Every push to GitHub runs `.github/workflows/build.yml`. It builds the APK and attaches it to a new release (Releases page → HexSwipe.apk).
 

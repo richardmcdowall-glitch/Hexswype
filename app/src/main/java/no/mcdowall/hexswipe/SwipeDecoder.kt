@@ -1,6 +1,5 @@
 package no.mcdowall.hexswipe
 
-import java.io.InputStream
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.ln
@@ -16,7 +15,7 @@ import kotlin.math.max
  * Score = Gaussian likelihood of both distances + word frequency.
  * Parameters were tuned by simulation on this exact hex layout.
  */
-class SwipeDecoder(input: InputStream, keyPos: Map<Char, Pair<Float, Float>>) {
+class SwipeDecoder(lex: Lexicon, keyPos: Map<Char, Pair<Float, Float>>) {
 
     private class Entry(
         val word: String,
@@ -31,27 +30,22 @@ class SwipeDecoder(input: InputStream, keyPos: Map<Char, Pair<Float, Float>>) {
     private val entries = ArrayList<Entry>(40000)
 
     init {
-        input.bufferedReader().useLines { lines ->
-            for (line in lines) {
-                val tab = line.indexOf('\t')
-                if (tab <= 0) continue
-                val word = line.substring(0, tab)
-                val zipf = line.substring(tab + 1).toFloatOrNull() ?: continue
-                val pts = ArrayList<Float>()
-                for (c in word) {
-                    val p = keyPos[c] ?: continue          // skip apostrophes etc.
-                    val n = pts.size
-                    if (n >= 2 && pts[n - 2] == p.first && pts[n - 1] == p.second) continue
-                    pts += p.first; pts += p.second
-                }
-                if (pts.size < 4) continue                 // needs at least two different keys
-                val raw = pts.toFloatArray()
-                val loc = resample(raw)
-                entries += Entry(
-                    word, zipf * LN10, loc, normalise(loc), pathLength(raw),
-                    raw[0], raw[1], raw[raw.size - 2], raw[raw.size - 1]
-                )
+        for (i in lex.words.indices) {
+            val word = lex.words[i]
+            val pts = ArrayList<Float>()
+            for (c in word) {
+                val p = keyPos[c] ?: continue          // skip apostrophes etc.
+                val n = pts.size
+                if (n >= 2 && pts[n - 2] == p.first && pts[n - 1] == p.second) continue
+                pts += p.first; pts += p.second
             }
+            if (pts.size < 4) continue                 // needs at least two different keys
+            val raw = pts.toFloatArray()
+            val loc = resample(raw)
+            entries += Entry(
+                word, lex.zipf[i] * LN10, loc, normalise(loc), pathLength(raw),
+                raw[0], raw[1], raw[raw.size - 2], raw[raw.size - 1]
+            )
         }
     }
 

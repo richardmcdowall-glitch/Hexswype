@@ -1,0 +1,143 @@
+package no.mcdowall.hexswipe
+
+import java.io.InputStream
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.min
+
+/** Word list for one language, most common words first. */
+class Lexicon(input: InputStream) {
+    val words = ArrayList<String>(40000)
+    val zipf = ArrayList<Float>(40000)          // Zipf frequency, ~1 (rare) to ~8 (very common)
+    private val index = HashMap<String, Int>(60000)
+
+    init {
+        input.bufferedReader().useLines { lines ->
+            for (line in lines) {
+                val tab = line.indexOf('\t')
+                if (tab <= 0) continue
+                val w = line.substring(0, tab)
+                val z = line.substring(tab + 1).toFloatOrNull() ?: continue
+                if (index.containsKey(w)) continue
+                index[w] = words.size
+                words += w
+                zipf += z
+            }
+        }
+    }
+
+    fun contains(w: String) = index.containsKey(w)
+    fun zipfOf(w: String): Float? = index[w]?.let { zipf[it] }
+
+    /** Most common words starting with [prefix] (lower case), excluding the prefix itself. */
+    fun completions(prefix: String, limit: Int): List<String> {
+        val out = ArrayList<String>(limit)
+        if (prefix.isEmpty()) return out
+        for (w in words) {
+            if (w.length > prefix.length && w.startsWith(prefix)) {
+                out += w
+                if (out.size >= limit) break
+            }
+        }
+        return out
+    }
+}
+
+/**
+ * Picks the most likely intended word for a typed word that isn't in the dictionary.
+ *
+ * Cost = weighted edit distance from typed to candidate, where hitting a
+ * neighbouring hex key is a cheap mistake and a far-away key is an expensive one.
+ * Score = -2 * cost + 0.5 * word frequency; the best score within the cost limit wins.
+ */
+class Corrector(private val lex: Lexicon, private val keyPos: Map<Char, Pair<Float, Float>>) {
+
+    /**
+     * Returns a better word, or null to leave [typed] (lower case) alone.
+     * Words in the list are only changed when they look like a known slip:
+     * a missing apostrophe (dont -> don't) or a rare spelling close to a far
+     * more common word (teh -> the, recieve -> receive).
+     */
+    fun correct(typed: String): String? {
+        val typedZipf = lex.zipfOf(typed)
+        val n = typed.length
+        val limit = when {
+            n <= 2 -> 0.3f
+            n == 3 -> 0.6f
+            n <= 6 -> 1.0f
+            else -> 1.6f
+        }
+        var best: String? = null
+        var bestScore = -Float.MAX_VALUE
+        var bestZipf = 0f
+        for (i in lex.words.indices) {
+            val w = lex.words[i]
+            if (abs(w.length - n) > 2 || w == typed) continue
+            val c = cost(typed, w, limit)
+            if (c > limit) continue
+            val score = -2f * c + 0.5f * lex.zipf[i]
+            if (score > bestScore) { bestScore = score; best = w; bestZipf = lex.zipf[i] }
+        }
+        if (best == null || typedZipf == null) return best
+        val apostropheOnly = best.replace("'", "") == typed
+        return when {
+            apostropheOnly && bestZipf - typedZipf >= 1.0f -> best
+            !apostropheOnly && typedZipf < 3.5f && bestZipf - typedZipf >= 2.0f -> best
+            else -> null
+        }
+    }
+
+    private fun sub(a: Char, b: Char): Float {
+        if (a == b) return 0f
+        val pa = keyPos[a] ?: return 1f
+        val pb = keyPos[b] ?: return 1f
+        val d = hypot(pa.first - pb.first, pa.second - pb.second)
+        return when {
+            d < 0.01f -> 0.2f      // same key: o/ø, a/å/æ
+            d < 1.05f -> 0.5f      // neighbouring key
+            else -> 1f
+        }
+    }
+
+    /** Weighted Damerau-Levenshtein (adjacent swaps), stopping early once over [limit]. */
+    fun cost(t: String, w: String, limit: Float): Float {
+        val n = t.length
+        val m = w.length
+        var prev2 = FloatArray(m + 1)
+        var prev = FloatArray(m + 1)
+        var cur = FloatArray(m + 1)
+        for (j in 1..m) prev[j] = prev[j - 1] + insCost(w, j - 1)
+        var prevRowMin = 0f
+        for (i in 1..n) {
+            cur[0] = prev[0] + delCost(t, i - 1)
+            var rowMin = cur[0]
+            for (j in 1..m) {
+                var v = min(
+                    prev[j - 1] + sub(t[i - 1], w[j - 1]),
+                    min(prev[j] + delCost(t, i - 1), cur[j - 1] + insCost(w, j - 1))
+                )
+                if (i > 1 && j > 1 && t[i - 1] == w[j - 2] && t[i - 2] == w[j - 1] && t[i - 1] != t[i - 2]) {
+                    v = min(v, prev2[j - 2] + 0.6f)
+                }
+                cur[j] = v
+                if (v < rowMin) rowMin = v
+            }
+            // a swap can still reach back two rows, so stop only when both rows are over
+            if (rowMin > limit && prevRowMin > limit) return Float.MAX_VALUE
+            prevRowMin = rowMin
+            val tmp = prev2; prev2 = prev; prev = cur; cur = tmp
+        }
+        return prev[m]
+    }
+
+    // a missed character in the typed word
+    private fun insCost(w: String, j: Int): Float = when {
+        w[j] == '\'' -> 0.2f                     // dont -> don't
+        j > 0 && w[j] == w[j - 1] -> 0.5f        // missed double letter
+        else -> 1f
+    }
+
+    // an extra character in the typed word
+    private fun delCost(t: String, i: Int): Float =
+        if (i > 0 && t[i] == t[i - 1]) 0.5f else 1f
+}
