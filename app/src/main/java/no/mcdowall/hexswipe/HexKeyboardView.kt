@@ -1,0 +1,489 @@
+package no.mcdowall.hexswipe
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.sin
+
+/** Everything the view reports back to the keyboard service. */
+interface KeyboardActions {
+    fun onText(text: String, fromFlick: Boolean = false)
+    fun onSwipe(path: FloatArray)
+    fun onSpace()
+    fun onCursor(steps: Int)
+    fun onDeleteTap()
+    fun onDeleteRepeat()
+    fun onDeleteWordsPreview(words: Int): String
+    fun onDeleteWordsCommit(words: Int)
+    fun onRestorePreview(): String?
+    fun onRestore()
+    fun onEnter()
+    fun onShift()
+    fun onSymbols()
+    fun onLetters()
+    fun onSwitchKeyboard()
+    fun onCandidate(index: Int)
+    fun onLanguage()
+}
+
+@SuppressLint("ViewConstructor")
+class HexKeyboardView(context: Context, private val actions: KeyboardActions) : View(context) {
+
+    // ---- state set by the service ----
+    var keys: List<Key> = emptyList()
+        set(v) { field = v; invalidate() }
+    var shiftState = 0            // 0 off, 1 next letter, 2 caps lock
+        set(v) { field = v; invalidate() }
+    var candidates: List<String> = emptyList()
+        set(v) { field = v; invalidate() }
+    var languageLabel = "EN"
+        set(v) { field = v; invalidate() }
+
+    // ---- geometry ----
+    private var u = 1f            // pixels per key unit
+    private var barH = 1f         // suggestion bar height in px
+    private var padX = 0f
+    private val langW get() = 1.1f * u
+
+    // ---- paints ----
+    private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER }
+    private val smallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(170, 170, 175); textAlign = Paint.Align.CENTER }
+    private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+        color = Color.argb(200, 90, 150, 255)
+    }
+    private val hexPath = Path()
+    private val trail = Path()
+
+    private val cKey = Color.rgb(58, 58, 60)
+    private val cKeyPressed = Color.rgb(95, 95, 100)
+    private val cSpace = Color.rgb(110, 110, 112)
+    private val cSplitTop = Color.rgb(80, 80, 84)
+    private val cEnter = Color.rgb(74, 108, 247)
+
+    // ---- touch state ----
+    private enum class Mode { NONE, KEY, SWIPE, SPACE_DRAG, DELETE, DELETE_DRAG, DONE, BAR, CHOOSER }
+    private var mode = Mode.NONE
+    private var pointerId = -1
+    private var downKey: Key? = null
+    private var downX = 0f
+    private var downY = 0f
+    private var downTime = 0L
+    private val path = ArrayList<Float>()        // key units
+    private val swipeKeys = LinkedHashSet<Key>()
+    private var cursorSteps = 0
+    private var deleteWords = 0
+    private var restoreArmed = false
+    private var preview: String? = null           // text shown in the bar during delete gestures
+    private var pressed: Key? = null
+    // hold chooser (e.g. å / æ on a)
+    private var choices: List<String> = emptyList()
+    private var choice = 0
+    private var chooserLeft = 0f                  // key units
+    private val chooserW = 0.85f                  // width of one option, key units
+
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private val longPress = Runnable { fireLongPress() }
+    private val repeatDelete = object : Runnable {
+        override fun run() {
+            if (mode == Mode.DELETE) {
+                actions.onDeleteRepeat()
+                repeating = true
+                uiHandler.postDelayed(this, 55)
+            }
+        }
+    }
+    private var repeating = false
+
+    // ---------------------------------------------------------------- layout
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = View.MeasureSpec.getSize(widthMeasureSpec)
+        val unit = w / (HexLayout.WIDTH + 0.1f)
+        val h = (unit * 0.62f + unit * HexLayout.HEIGHT + unit * 0.12f).toInt()
+        setMeasuredDimension(w, h)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        u = w / (HexLayout.WIDTH + 0.1f)
+        padX = 0.05f * u
+        barH = 0.62f * u
+        trailPaint.strokeWidth = 0.09f * u
+        textPaint.textSize = 0.38f * u
+        smallPaint.textSize = 0.2f * u
+    }
+
+    private fun px(x: Float) = padX + x * u
+    private fun py(y: Float) = barH + y * u
+    private fun ux(x: Float) = (x - padX) / u
+    private fun uy(y: Float) = (y - barH) / u
+
+    // ---------------------------------------------------------------- drawing
+
+    override fun onDraw(canvas: Canvas) {
+        canvas.drawColor(Color.BLACK)
+        drawBar(canvas)
+        for (k in keys) drawKey(canvas, k)
+        if (mode == Mode.SWIPE && path.size >= 4) {
+            trail.reset()
+            trail.moveTo(px(path[0]), py(path[1]))
+            var i = 2
+            while (i < path.size) { trail.lineTo(px(path[i]), py(path[i + 1])); i += 2 }
+            canvas.drawPath(trail, trailPaint)
+        }
+        if (mode == Mode.CHOOSER) drawChooser(canvas)
+    }
+
+    private fun drawChooser(canvas: Canvas) {
+        val k = downKey ?: return
+        val bottom = py(k.cy) - 0.35f * u
+        val top = bottom - 0.6f * u
+        keyPaint.color = Color.rgb(30, 30, 32)
+        canvas.drawRoundRect(RectF(px(chooserLeft) - 4, top - 4, px(chooserLeft + chooserW * choices.size) + 4, bottom + 4), 0.15f * u, 0.15f * u, keyPaint)
+        for ((i, c) in choices.withIndex()) {
+            val l = px(chooserLeft + chooserW * i)
+            val r = RectF(l, top, l + chooserW * u, bottom)
+            keyPaint.color = if (i == choice) cEnter else cKey
+            canvas.drawRoundRect(r, 0.12f * u, 0.12f * u, keyPaint)
+            val t = if (shiftState > 0) c.uppercase() else c
+            canvas.drawText(t, r.centerX(), r.centerY() - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
+        }
+    }
+
+    private fun drawBar(canvas: Canvas) {
+        val mid = barH * 0.5f - (textPaint.descent() + textPaint.ascent()) / 2
+        // language button, right-hand side
+        keyPaint.color = cKey
+        val r = RectF(width - langW - padX, barH * 0.14f, width - padX, barH * 0.86f)
+        canvas.drawRoundRect(r, barH * 0.3f, barH * 0.3f, keyPaint)
+        textPaint.textSize = 0.3f * u
+        canvas.drawText(languageLabel, r.centerX(), mid, textPaint)
+
+        val p = preview
+        if (p != null) {
+            textPaint.color = Color.rgb(255, 140, 130)
+            canvas.drawText(ellipsize(p, width - langW - 2 * padX), (width - langW) / 2f, mid, textPaint)
+            textPaint.color = Color.WHITE
+        } else if (candidates.isNotEmpty()) {
+            val slotW = (width - langW - padX) / 3f
+            for (i in 0 until minOf(3, candidates.size)) {
+                textPaint.isFakeBoldText = i == 0
+                canvas.drawText(ellipsize(candidates[i], slotW * 0.92f), slotW * i + slotW / 2, mid, textPaint)
+                textPaint.isFakeBoldText = false
+                if (i > 0) {
+                    keyPaint.color = cKey
+                    canvas.drawRect(slotW * i - 1f, barH * 0.25f, slotW * i + 1f, barH * 0.75f, keyPaint)
+                }
+            }
+        }
+        textPaint.textSize = 0.38f * u
+    }
+
+    private fun ellipsize(s: String, maxW: Float): String {
+        if (textPaint.measureText(s) <= maxW) return s
+        var t = s
+        while (t.length > 1 && textPaint.measureText("…$t") > maxW) t = t.substring(1)
+        return "…$t"
+    }
+
+    private fun hex(cx: Float, cy: Float, radius: Float) {
+        hexPath.reset()
+        for (i in 0 until 6) {
+            val a = Math.toRadians((60.0 * i) - 90.0)   // pointy top
+            val x = cx + radius * cos(a).toFloat()
+            val y = cy + radius * sin(a).toFloat()
+            if (i == 0) hexPath.moveTo(x, y) else hexPath.lineTo(x, y)
+        }
+        hexPath.close()
+    }
+
+    private fun drawKey(canvas: Canvas, k: Key) {
+        val cx = px(k.cx)
+        val cy = py(k.cy)
+        val isPressed = pressed == k
+        if (!k.edge) {
+            hex(cx, cy, HexLayout.R * u * 0.95f)
+            keyPaint.color = when {
+                k.type == KType.ENTER -> cEnter
+                isPressed -> cKeyPressed
+                k.type == KType.SPACE -> cSpace
+                else -> cKey
+            }
+            canvas.drawPath(hexPath, keyPaint)
+            if (k.type == KType.SPLIT || k.type == KType.MODE) {
+                canvas.save()
+                canvas.clipRect(cx - u, cy - u, cx + u, cy)
+                keyPaint.color = if (isPressed) cKeyPressed else cSplitTop
+                canvas.drawPath(hexPath, keyPaint)
+                canvas.restore()
+            }
+        } else if (isPressed) {
+            keyPaint.color = cKeyPressed
+            canvas.drawCircle(cx, cy, 0.22f * u, keyPaint)
+        }
+
+        val base = cy - (textPaint.descent() + textPaint.ascent()) / 2
+        when (k.type) {
+            KType.LETTER -> {
+                val label = if (shiftState > 0) k.label.uppercase() else k.label
+                val group = k.alts.size >= 2
+                canvas.drawText(label, cx, if (group) base + 0.07f * u else base, textPaint)
+                k.hold?.let {
+                    val hint = it + k.alts.joinToString("")
+                    if (hint.length <= 2) {
+                        canvas.drawText(if (shiftState > 0) hint.uppercase() else hint, cx + 0.24f * u, cy - 0.2f * u, smallPaint)
+                    } else {
+                        // symbol group: small row across the top of the key
+                        val size = smallPaint.textSize
+                        smallPaint.textSize = 0.16f * u
+                        canvas.drawText(hint.toCharArray().joinToString(" "), cx, cy - 0.17f * u, smallPaint)
+                        smallPaint.textSize = size
+                    }
+                }
+            }
+            KType.CHAR -> {
+                canvas.drawText(k.label, cx, base, textPaint)
+                k.hold?.let { canvas.drawText(it, cx + 0.24f * u, cy - 0.2f * u, smallPaint) }
+            }
+            KType.SPLIT, KType.MODE -> {
+                textPaint.textSize = 0.3f * u
+                canvas.drawText(k.top ?: "", cx, cy - 0.12f * u, textPaint)
+                canvas.drawText(k.bottom ?: "", cx, cy + 0.3f * u, textPaint)
+                textPaint.textSize = 0.38f * u
+                k.hold?.let { canvas.drawText(it, cx + 0.25f * u, cy + 0.18f * u, smallPaint) }
+            }
+            KType.SHIFT -> {
+                if (k.label.isNotEmpty()) {
+                    textPaint.color = if (shiftState > 0) Color.rgb(120, 170, 255) else Color.WHITE
+                    canvas.drawText(k.label, cx, base, textPaint)
+                    if (shiftState == 2) canvas.drawRect(cx - 0.12f * u, cy + 0.2f * u, cx + 0.12f * u, cy + 0.24f * u, textPaint)
+                    textPaint.color = Color.WHITE
+                }
+            }
+            KType.DELETE, KType.ENTER, KType.ABC -> canvas.drawText(k.label, cx, base, textPaint)
+            KType.SPACE -> Unit
+        }
+    }
+
+    // ---------------------------------------------------------------- touch
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> start(e, 0)
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                // Second thumb lands: finish the first touch as a tap, track the new one.
+                finish()
+                start(e, e.actionIndex)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val i = e.findPointerIndex(pointerId)
+                if (i >= 0) {
+                    for (h in 0 until e.historySize) move(e.getHistoricalX(i, h), e.getHistoricalY(i, h))
+                    move(e.getX(i), e.getY(i))
+                }
+            }
+            MotionEvent.ACTION_POINTER_UP -> {
+                if (e.getPointerId(e.actionIndex) == pointerId) finish()
+            }
+            MotionEvent.ACTION_UP -> {
+                if (e.getPointerId(e.actionIndex) == pointerId) finish()
+            }
+            MotionEvent.ACTION_CANCEL -> reset()
+        }
+        return true
+    }
+
+    private fun start(e: MotionEvent, index: Int) {
+        reset()
+        pointerId = e.getPointerId(index)
+        val x = e.getX(index)
+        val y = e.getY(index)
+        downTime = SystemClock.uptimeMillis()
+        if (y < barH) { mode = Mode.BAR; downX = x; return }
+        downX = ux(x); downY = uy(y)
+        val k = HexLayout.hit(keys, downX, downY) ?: return
+        downKey = k
+        pressed = k
+        path += downX; path += downY
+        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        mode = when (k.type) {
+            KType.DELETE -> { uiHandler.postDelayed(repeatDelete, 420); Mode.DELETE }
+            else -> Mode.KEY
+        }
+        if (k.type == KType.LETTER || k.type == KType.CHAR || k.type == KType.SPLIT) {
+            uiHandler.postDelayed(longPress, 380)
+        }
+        invalidate()
+    }
+
+    private fun move(rx: Float, ry: Float) {
+        if (mode == Mode.BAR || mode == Mode.NONE || mode == Mode.DONE) return
+        val x = ux(rx); val y = uy(ry)
+        if (mode == Mode.CHOOSER) {
+            val i = floor((x - chooserLeft) / chooserW).toInt().coerceIn(0, choices.size - 1)
+            if (i != choice) { choice = i; performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); invalidate() }
+            return
+        }
+        val dx = x - downX; val dy = y - downY
+        val k = downKey ?: return
+        if (hypot(dx, dy) > 0.22f) uiHandler.removeCallbacks(longPress)
+
+        when (k.type) {
+            KType.LETTER -> {
+                path += x; path += y
+                val over = HexLayout.hit(keys, x, y)
+                if (over != null && over.type == KType.LETTER) swipeKeys.add(over)
+                swipeKeys.add(k)
+                if (mode == Mode.KEY && swipeKeys.size >= 2 && !looksLikeFlick(dx, dy)) mode = Mode.SWIPE
+                if (mode == Mode.SWIPE) invalidate()
+            }
+            KType.SPACE -> {
+                if (mode == Mode.KEY && abs(dx) > 0.25f) mode = Mode.SPACE_DRAG
+                if (mode == Mode.SPACE_DRAG) {
+                    val target = (dx / 0.32f).toInt()
+                    if (target != cursorSteps) { actions.onCursor(target - cursorSteps); cursorSteps = target }
+                }
+            }
+            KType.DELETE -> {
+                if (repeating) return
+                if (dx < -0.3f || dx > 0.5f) {
+                    uiHandler.removeCallbacks(repeatDelete)
+                    mode = Mode.DELETE_DRAG
+                }
+                if (mode == Mode.DELETE_DRAG) {
+                    if (dx < -0.3f) {
+                        restoreArmed = false
+                        val n = 1 + floor((-dx - 0.3f) / 0.6f).toInt()
+                        if (n != deleteWords) {
+                            deleteWords = n
+                            preview = "⌫ " + actions.onDeleteWordsPreview(n)
+                            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            invalidate()
+                        }
+                    } else if (dx > 0.5f) {
+                        deleteWords = 0
+                        val r = actions.onRestorePreview()
+                        restoreArmed = r != null
+                        preview = if (r != null) "↩ $r" else "nothing to restore"
+                        invalidate()
+                    } else {
+                        deleteWords = 0; restoreArmed = false
+                        preview = "cancel"
+                        invalidate()
+                    }
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    /** Short, quick, mostly-upward stroke on one key = capital letter. */
+    private fun looksLikeFlick(dx: Float, dy: Float): Boolean {
+        val dt = SystemClock.uptimeMillis() - downTime
+        return dt < 350 && dy < -0.15f && abs(dx) < 0.6f * abs(dy) && pathLen() < 1.3f
+    }
+
+    private fun pathLen(): Float = SwipeDecoder.pathLength(path.toFloatArray())
+
+    private fun fireLongPress() {
+        val k = downKey ?: return
+        if (mode != Mode.KEY) return
+        val h = k.hold ?: return
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        if (k.alts.isEmpty()) {
+            actions.onText(h)
+            mode = Mode.DONE
+        } else {
+            choices = listOf(h) + k.alts
+            choice = 0
+            chooserLeft = (k.cx - chooserW / 2).coerceIn(0f, HexLayout.WIDTH - chooserW * choices.size)
+            mode = Mode.CHOOSER
+            invalidate()
+        }
+    }
+
+    private fun finish() {
+        uiHandler.removeCallbacks(longPress)
+        uiHandler.removeCallbacks(repeatDelete)
+        val k = downKey
+        when (mode) {
+            Mode.BAR -> barTap(downX)
+            Mode.CHOOSER -> actions.onText(choices[choice])
+            Mode.SWIPE -> actions.onSwipe(path.toFloatArray())
+            Mode.KEY -> if (k != null) tap(k)
+            Mode.DELETE -> if (!repeating) actions.onDeleteTap()
+            Mode.DELETE_DRAG -> {
+                if (deleteWords > 0) actions.onDeleteWordsCommit(deleteWords)
+                else if (restoreArmed) actions.onRestore()
+            }
+            else -> Unit
+        }
+        reset()
+    }
+
+    private fun tap(k: Key) {
+        val n = path.size
+        val dx = if (n >= 2) path[n - 2] - downX else 0f
+        val dy = if (n >= 2) path[n - 1] - downY else 0f
+        when (k.type) {
+            KType.LETTER -> {
+                if (dy < -0.35f && abs(dx) < 0.6f * abs(dy)) actions.onText(k.label.uppercase(), fromFlick = true)
+                else actions.onText(k.label)
+            }
+            KType.CHAR -> actions.onText(k.label)
+            KType.SPLIT -> actions.onText((if (downY < k.cy) k.top else k.bottom) ?: k.label)
+            KType.MODE -> if (downY < k.cy) actions.onSwitchKeyboard() else actions.onSymbols()
+            KType.ABC -> actions.onLetters()
+            KType.SPACE -> actions.onSpace()
+            KType.SHIFT -> if (k.label.isNotEmpty()) actions.onShift()
+            KType.ENTER -> actions.onEnter()
+            KType.DELETE -> actions.onDeleteTap()
+        }
+    }
+
+    private fun barTap(x: Float) {
+        if (x > width - langW - padX * 2) { actions.onLanguage(); return }
+        val slotW = (width - langW - padX) / 3f
+        val i = (x / slotW).toInt()
+        if (i in candidates.indices) actions.onCandidate(i)
+    }
+
+    private fun reset() {
+        uiHandler.removeCallbacks(longPress)
+        uiHandler.removeCallbacks(repeatDelete)
+        mode = Mode.NONE
+        pointerId = -1
+        downKey = null
+        pressed = null
+        path.clear()
+        swipeKeys.clear()
+        cursorSteps = 0
+        deleteWords = 0
+        restoreArmed = false
+        repeating = false
+        preview = null
+        choices = emptyList()
+        invalidate()
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        uiHandler.removeCallbacksAndMessages(null)
+    }
+}

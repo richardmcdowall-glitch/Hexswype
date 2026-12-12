@@ -1,0 +1,32 @@
+# HexSwipe
+
+Typewise-style hexagon keyboard for Android with swipe typing (English and Norwegian).
+
+## Gestures
+| Where | Gesture | Result |
+|---|---|---|
+| Letters | tap | letter |
+| Letters | quick flick up | capital letter |
+| Letters | hold | the small character on the key: numbers (e 1, t 2, y 3, i 4, r 5, g 6, u 7, f 8, h 9, n 0), ø on o, " on p, : on b |
+| a / d / m | hold, then slide sideways, release | choose from å æ / + - * / ( / % @ ) |
+| Letters | slide across 2+ keys | swipe-typed word |
+| Delete key | tap | delete one character (or the whole word you just swiped) |
+| Delete key | hold | repeat delete |
+| Delete key | drag left | mark words to delete, more the further you go; release to delete, slide back to cancel |
+| Delete key | drag right | restore the last deleted text |
+| Space | tap / double tap | space / ". " |
+| Space | drag left or right | move the cursor |
+| Shift | tap / double tap | next letter capital / caps lock |
+| Suggestion bar | tap a word | swap the swiped word |
+| Suggestion bar, right end | EN / NO | switch language |
+| Bottom split key | top / bottom half | switch to another keyboard / 123 page |
+
+Swiping passes over o for ø and a for å/æ; the suggestion bar offers the other spelling (for / før).
+
+## Build
+Every push to GitHub runs `.github/workflows/build.yml`. It builds the APK and attaches it to a new release (Releases page → HexSwipe.apk).
+
+## Install
+1. Download HexSwipe.apk on the phone and open it (allow installs from your browser when asked).
+2. Open the HexSwipe app → "Turn on HexSwipe" → enable it.
+3. "Choose keyboard" → HexSwipe.

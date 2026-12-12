@@ -1,0 +1,137 @@
+package no.mcdowall.hexswipe
+
+import kotlin.math.sqrt
+
+/** Kinds of key on the hex grid. */
+enum class KType {
+    LETTER,      // a-z, æøå. Hold = number (if any).
+    CHAR,        // symbol on the 123 page. Hold = alt symbol (if any).
+    SPACE,
+    SHIFT,
+    DELETE,
+    ENTER,
+    SPLIT,       // two halves: tap top half = top, bottom half = bottom, hold = hold
+    MODE,        // top half = switch keyboard (globe), bottom half = 123
+    ABC          // back to letters
+}
+
+/**
+ * One key. Positions are in "key units": the distance between two neighbouring
+ * key centres in a row is 1.0, so the whole grid is 7 units wide.
+ */
+data class Key(
+    val type: KType,
+    val label: String,
+    val cx: Float,
+    val cy: Float,
+    val hold: String? = null,
+    val top: String? = null,
+    val bottom: String? = null,
+    val edge: Boolean = false,  // small half-key in an edge gap
+    val alts: List<String> = emptyList()  // extra hold options -> hold opens a chooser
+)
+
+/**
+ * The Typewise honeycomb. Pointy-top hexagons, 5 rows.
+ * Rows 0, 2, 4 have 6 keys shifted half a key right; rows 1 and 3 have 7 keys.
+ */
+object HexLayout {
+    val ROW = sqrt(3f) / 2f          // vertical distance between rows
+    val R = 1f / sqrt(3f)            // hexagon centre-to-corner radius
+    const val WIDTH = 7f
+    val HEIGHT = 4 * ROW + 2 * R
+
+    fun cy(row: Int) = R + row * ROW
+    private fun offX(col: Int) = col + 1f      // rows 0, 2, 4
+    private fun fullX(col: Int) = col + 0.5f   // rows 1, 3
+
+    private fun letter(ch: String, x: Float, row: Int, hold: String? = null, vararg more: String) =
+        Key(KType.LETTER, ch, x, cy(row), hold = hold, alts = more.toList())
+
+    /**
+     * Letter page. Hold a key for the small character shown on it:
+     * numbers, ø on o, å/æ on a, " on p, + - * / ( on d, % @ ) on m.
+     */
+    fun letters(): List<Key> {
+        val k = mutableListOf<Key>()
+        // Row 0: w e t y i o
+        val r0 = listOf("w" to null, "e" to "1", "t" to "2", "y" to "3", "i" to "4", "o" to "ø")
+        r0.forEachIndexed { c, (ch, h) -> k += letter(ch, offX(c), 0, h) }
+        // Row 1: q a r g u l p
+        k += letter("q", fullX(0), 1)
+        k += letter("a", fullX(1), 1, "å", "æ")
+        val r1 = listOf("r" to "5", "g" to "6", "u" to "7", "l" to null, "p" to "\"")
+        r1.forEachIndexed { c, (ch, h) -> k += letter(ch, fullX(c + 2), 1, h) }
+        // Row 2: [, .] [space] f h [space] [! ?]   + shift / delete in the edge gaps
+        k += Key(KType.SPLIT, ".", offX(0), cy(2), hold = ":", top = ",", bottom = ".")
+        k += Key(KType.SPACE, "", offX(1), cy(2))
+        k += letter("f", offX(2), 2, "8")
+        k += letter("h", offX(3), 2, "9")
+        k += Key(KType.SPACE, "", offX(4), cy(2))
+        k += Key(KType.SPLIT, "?", offX(5), cy(2), hold = "'", top = "!", bottom = "?")
+        k += Key(KType.SHIFT, "⇧", 0.25f, cy(2), edge = true)
+        k += Key(KType.DELETE, "⌫", 6.75f, cy(2), edge = true)
+        // Row 3: z s d n m j k   (symbol groups on d and m)
+        k += letter("z", fullX(0), 3)
+        k += letter("s", fullX(1), 3)
+        k += letter("d", fullX(2), 3, "+", "-", "*", "/", "(")
+        k += letter("n", fullX(3), 3, "0")
+        k += letter("m", fullX(4), 3, "%", "@", ")")
+        k += letter("j", fullX(5), 3)
+        k += letter("k", fullX(6), 3)
+        // Row 4: x c v b [globe/123] [enter]
+        listOf("x", "c", "v").forEachIndexed { c, ch -> k += letter(ch, offX(c), 4) }
+        k += letter("b", offX(3), 4, ":")
+        k += Key(KType.MODE, "123", offX(4), cy(4), top = "🌐", bottom = "123")
+        k += Key(KType.ENTER, "⏎", offX(5), cy(4))
+        return k
+    }
+
+    /** 123 page, same grid. */
+    fun symbols(): List<Key> {
+        val k = mutableListOf<Key>()
+        fun ch(s: String, x: Float, row: Int, hold: String? = null) =
+            Key(KType.CHAR, s, x, cy(row), hold = hold)
+        listOf("1", "2", "3", "4", "5", "6").forEachIndexed { c, s -> k += ch(s, offX(c), 0) }
+        val r1 = listOf("7" to null, "8" to null, "9" to null, "0" to null, "-" to "_", "/" to "\\", ":" to ";")
+        r1.forEachIndexed { c, (s, h) -> k += ch(s, fullX(c), 1, h) }
+        k += ch("(", offX(0), 2, "[")
+        k += Key(KType.SPACE, "", offX(1), cy(2))
+        k += ch(")", offX(2), 2, "]")
+        k += ch("%", offX(3), 2, "\"")
+        k += Key(KType.SPACE, "", offX(4), cy(2))
+        k += ch("€", offX(5), 2, "$")
+        k += Key(KType.SHIFT, "", 0.25f, cy(2), edge = true)   // inactive on this page
+        k += Key(KType.DELETE, "⌫", 6.75f, cy(2), edge = true)
+        val r3 = listOf("@" to null, "#" to "~", "&" to "|", "*" to "^", "+" to "<", "=" to ">", "£" to "kr")
+        r3.forEachIndexed { c, (s, h) -> k += ch(s, fullX(c), 3, h) }
+        listOf("." to "'", "," to "\"", "?" to null, "!" to null).forEachIndexed { c, (s, h) -> k += ch(s, offX(c), 4, h) }
+        k += Key(KType.ABC, "ABC", offX(4), cy(4))
+        k += Key(KType.ENTER, "⏎", offX(5), cy(4))
+        return k
+    }
+
+    /**
+     * Which key is under (x, y)? Nearest centre on a hex lattice gives exactly
+     * the hexagon cells. The edge half-keys only own their own gap.
+     */
+    fun hit(keys: List<Key>, x: Float, y: Float): Key? {
+        if (y < -0.2f) return null
+        val edges = keys.filter { it.edge }
+        for (e in edges) {
+            val inRow = y > e.cy - ROW / 2 && y < e.cy + ROW / 2
+            val inGap = if (e.cx < 1f) x < 0.5f else x > WIDTH - 0.5f
+            if (inRow && inGap) return e
+        }
+        var best: Key? = null
+        var bd = Float.MAX_VALUE
+        for (k in keys) {
+            if (k.edge) continue
+            val dx = k.cx - x
+            val dy = k.cy - y
+            val d = dx * dx + dy * dy
+            if (d < bd) { bd = d; best = k }
+        }
+        return best
+    }
+}
