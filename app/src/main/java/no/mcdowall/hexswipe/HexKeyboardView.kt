@@ -107,6 +107,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private val cKey = Color.rgb(58, 58, 60)
     private val cKeyPressed = Color.rgb(62, 84, 128)      // light blue tint
     private val cAccent = Color.rgb(120, 160, 255)
+    private val cHighlighter = Color.rgb(222, 184, 48)    // left space: select / edit
     private val cSpace = Color.rgb(110, 110, 112)
     private val cSplitTop = Color.rgb(80, 80, 84)
     private val cEnter = Color.rgb(74, 108, 247)
@@ -536,6 +537,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             hexPaint.color = when {
                 k.type == KType.ENTER -> cEnter
                 isPressed -> cKeyPressed
+                k.type == KType.SPACE && isLeftSpace(k) -> cHighlighter
                 k.type == KType.SPACE -> cSpace
                 else -> cKey
             }
@@ -602,7 +604,17 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 }
             }
             KType.DELETE, KType.ENTER, KType.ABC -> canvas.drawText(k.label, cx, base, textPaint)
-            KType.SPACE -> canvas.drawText(languageLabel, cx, cy + 0.07f * u, smallPaint)
+            KType.SPACE -> {
+                textPaint.textSize = 0.36f * u
+                val mid = cy - (textPaint.descent() + textPaint.ascent()) / 2
+                if (isLeftSpace(k)) {
+                    canvas.drawText("🖍️", cx, mid, textPaint)                 // highlighter: drag to select
+                } else {
+                    canvas.drawText("↔", cx, mid - 0.08f * u, textPaint)       // drag to move the cursor
+                    canvas.drawText(languageLabel, cx, cy + 0.27f * u, smallPaint)
+                }
+                textPaint.textSize = letterSize
+            }
         }
     }
 

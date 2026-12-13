@@ -68,7 +68,7 @@
     clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); animation: fly 900ms ease-out forwards; }
   @keyframes fly { to { transform: translate(var(--dx), var(--dy)) rotate(240deg); opacity: 0; } }
   /* svg */
-  .k { fill: var(--key); } .k.sp { fill: var(--space); } .k.en { fill: #4a6cf7; } .k.on { fill: #3e5480; }
+  .k { fill: var(--key); } .k.sp { fill: var(--space); } .k.hl { fill: #deb830; } .k.en { fill: #4a6cf7; } .k.on { fill: #3e5480; }
   .lbl { fill: #fff; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
   .hint { fill: #9a9aa3; font-size: 8px; text-anchor: middle; dominant-baseline: central; }
   .edge { fill: #fff; font-size: 14px; text-anchor: middle; dominant-baseline: central; }
@@ -104,11 +104,11 @@
     <table>
       <tr><td>Hold for numbers</td><td>e1 t2 y3 i4 · r5 g6 u7 · f8 h9 · n0</td></tr>
       <tr><td>Hold</td><td>o → ø · j → = · c → ! · v → ? · b → : · @ key → :</td></tr>
-      <tr><td>Hold + slide</td><td>a → å æ · p → " ' · l → ( ) · d → + − · m → * / · full stop → , ? !</td></tr>
+      <tr><td>Hold + slide</td><td>a → å æ · p → " ' · l → ( ) · d → + − · m → * / · ? key → . , !</td></tr>
       <tr><td>Capitals</td><td>flick up on a letter · shift once / twice for caps lock</td></tr>
       <tr><td>Delete</td><td>tap = one letter · drag left = wipe, back right = undo · drag up = restore</td></tr>
-      <tr><td>Left space</td><td>drag = highlight words (hold at the edge to go on) · release = edit menu</td></tr>
-      <tr><td>Right space</td><td>drag = move cursor · double-tap space = ". "</td></tr>
+      <tr><td>🖍️ space</td><td>drag = highlight words (hold at the edge to go on) · release = edit menu</td></tr>
+      <tr><td>↔ space</td><td>drag = move cursor · double-tap space = ". "</td></tr>
       <tr><td>Bar</td><td>🎤 voice · EN/NO language · blue word = autocorrect (delete undoes)</td></tr>
       <tr><td>Calculator</td><td>=125*12 → tap the answer</td></tr>
       <tr><td>😊/123 key</td><td>top: emoji · bottom: symbols (¥?± for maths &amp; currency)</td></tr>
@@ -127,12 +127,12 @@ const KEYS = {};
 function key(name, label, x, y, opts = {}) { KEYS[name] = Object.assign({ name, label, x, y }, opts); }
 [['w',''],['e','1'],['t','2'],['y','3'],['i','4'],['o','ø']].forEach(([k,h],c) => key(k,k,off(c),cy(0),{hint:h}));
 [['q',''],['a','åæ'],['r','5'],['g','6'],['u','7'],['l','()'],['p','"\'']].forEach(([k,h],c) => key(k,k,full(c),cy(1),{hint:h}));
-key('@','@',off(0),cy(2),{hint:':'}); key('lspace','',off(1),cy(2),{cls:'sp'});
+key('@','@',off(0),cy(2),{hint:':'}); key('lspace','🖍️',off(1),cy(2),{cls:'hl'});
 key('f','f',off(2),cy(2),{hint:'8'}); key('h','h',off(3),cy(2),{hint:'9'});
-key('rspace','',off(4),cy(2),{cls:'sp'}); key('mode','😊',off(5),cy(2),{hint:'123'});
+key('rspace','↔',off(4),cy(2),{cls:'sp'}); key('mode','😊',off(5),cy(2),{hint:'123'});
 [['z',''],['s',''],['d','+−'],['n','0'],['m','*/'],['j','='],['k','']].forEach(([k,h],c) => key(k,k,full(c),cy(3),{hint:h}));
 [['x',''],['c','!'],['v','?'],['b',':']].forEach(([k,h],c) => key(k,k,off(c),cy(4),{hint:h}));
-key('.','.',off(4),cy(4),{hint:',?!'}); key('enter','⏎',off(5),cy(4),{cls:'en'});
+key('?','?',off(4),cy(4),{hint:'.,!'}); key('enter','⏎',off(5),cy(4),{cls:'en'});
 key('shift','⇧',0.25*S,cy(2),{edge:true}); key('del','⌫',6.75*S,cy(2),{edge:true});
 const W = 7 * S, H = BAR + (4 * ROW + 2 * R) * S + 4;
 
@@ -279,9 +279,9 @@ const LESSONS = [
     goal: 'Type <em>blåbær</em>', check: v => /blåbær/i.test(v),
     demo: async c => { c.lang('NO'); await choose(c, 'a', ['å', 'æ'], 0); await choose(c, 'a', ['å', 'æ'], 1); await holdKey(c, 'o', 'ø'); c.bar('blåbær  ·  ø'); } },
   { id: 'punct', icon: '❗', title: 'Punctuation',
-    how: 'Full stop key (left of <kbd>⏎</kbd>): tap for <kbd>.</kbd>, hold and slide for , ? !  Also hold <kbd>c</kbd> for !, <kbd>v</kbd> for ?, <kbd>b</kbd> for : and the <kbd>@</kbd> key for :',
+    how: 'Question key (left of <kbd>⏎</kbd>): tap for <kbd>?</kbd>, hold and slide for . , !  Double-tap space for a full stop. Also hold <kbd>c</kbd> for !, <kbd>v</kbd> for ?, <kbd>b</kbd> for : and the <kbd>@</kbd> key for :',
     goal: 'Write a question <em>?</em> and an exclamation <em>!</em>', check: v => v.includes('?') && v.includes('!'),
-    demo: async c => { await choose(c, '.', [',', '?', '!'], 1); await holdKey(c, 'c', '!'); await holdKey(c, 'v', '?'); } },
+    demo: async c => { await tapKey(c, '?', '?'); await choose(c, '?', ['.', ',', '!'], 2); await holdKey(c, 'c', '!'); } },
   { id: 'delete', icon: '⌫', title: 'Delete by dragging',
     how: 'Tap <kbd>⌫</kbd> for one letter. Press and drag left to wipe letters as you go – drag back right in the same move to bring them back. Drag up to restore the last thing you deleted.',
     goal: 'Clear this box by dragging left from ⌫', prefill: 'Delete this whole sentence by dragging left from the delete key',
@@ -291,14 +291,14 @@ const LESSONS = [
       await c.move({ x: KEYS.del.x - 4.5 * S, y: KEYS.del.y }, { x: KEYS.del.x - 2 * S, y: KEYS.del.y }, 700);
       c.trail(false); c.press('del', false); c.lift(); } },
   { id: 'select', icon: '✍️', title: 'Highlight and edit',
-    how: 'Press the left space and drag to highlight words – hold at the screen edge to keep going. Let go for 📋 Copy, ✂️ Cut, 📥 Paste, 🗂️ Clipboard, 🔍 Search and 🔠 Change case.',
+    how: 'Press the yellow 🖍️ space and drag to highlight words – hold at the screen edge to keep going. Let go for 📋 Copy, ✂️ Cut, 📥 Paste, 🗂️ Clipboard, 🔍 Search and 🔠 Change case.',
     goal: 'Make this shout: <em>MAKE ME SHOUT</em> (use 🔠 twice)', prefill: 'make me shout',
     check: v => /MAKE ME SHOUT/.test(v),
     demo: async c => { c.trail(true); c.put('lspace'); c.press('lspace'); await c.wait(250); c.bar('highlighting words…');
       await c.move('lspace', { x: 8, y: KEYS.lspace.y }, 800); await c.wait(500); c.trail(false); c.press('lspace', false); c.lift();
       c.bar('📋  ✂️  📥  🗂️  🔍  🔠'); await c.wait(1200); } },
   { id: 'cursor', icon: '↔️', title: 'Move the cursor',
-    how: 'Drag along the right space bar to move the cursor left or right, letter by letter.',
+    how: 'Drag along the ↔ space bar to move the cursor left or right, letter by letter.',
     goal: 'Turn it into <em>Hello big world</em>', prefill: 'Hello world', check: v => /hello big world/i.test(v),
     demo: async c => { c.put('rspace'); c.press('rspace'); await c.wait(200); c.bar('◀ cursor');
       await c.move('rspace', { x: KEYS.rspace.x - 1.6 * S, y: KEYS.rspace.y }, 900);
