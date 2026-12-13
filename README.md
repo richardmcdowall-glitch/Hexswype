@@ -7,10 +7,10 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 |---|---|---|
 | Letters | tap | letter |
 | Letters | quick flick up | capital letter |
-| Letters | hold | numbers as on Typewise (e1 t2 y3 i4 r5 g6 u7 f8 h9 n0), ø on o, = on j, ! on c, ? on v, : on b |
+| Letters | hold | numbers as on Typewise (e1 t2 y3 i4 r5 g6 u7 f8 h9 n0), ø on o, = on j, ! on c, comma on v, : on b |
 | @ key (left of the left space) | tap / hold | @ / : |
 | a / p / l / d / m | hold, then slide sideways, release | å æ / " ' / ( ) / + - / * / |
-| Question key (left of Enter, every page) | tap / hold and slide | ? / . , ! (double-tap space for ". ") |
+| Question key (left of Enter, every page) | tap / hold | ? / ! (double-tap space for ". ") |
 | Letters | slide across 2+ keys | swipe-typed word |
 | Delete key | tap | delete one letter (straight after an autocorrection: undo it) |
 | Delete key | press and drag left | delete letters live, faster the further you go; drag back right in the same stroke to put them back |

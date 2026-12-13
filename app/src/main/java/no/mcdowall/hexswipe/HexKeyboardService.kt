@@ -202,7 +202,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         applyLayout()
         updateAutoCaps()
         refreshTyping()
-        captureClip()
+        main.postDelayed({ captureClip() }, 600)
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -283,8 +283,10 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     // ---------------------------------------------------------------- autocorrect + suggestions
 
     /** The tapped word just before the cursor, and the text before that word. */
-    private fun wordBeforeCursor(): Pair<String, String>? {
-        val text = currentInputConnection?.getTextBeforeCursor(64, 0)?.toString() ?: return null
+    private fun wordBeforeCursor(): Pair<String, String>? =
+        currentInputConnection?.getTextBeforeCursor(64, 0)?.toString()?.let { wordIn(it) }
+
+    private fun wordIn(text: String): Pair<String, String>? {
         var i = text.length
         while (i > 0 && (text[i - 1].isLetterOrDigit() || text[i - 1] == '\'')) i--
         while (i < text.length && text[i] == '\'') i++
@@ -294,8 +296,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     /** "word " just before the cursor (one space) -> "word", for next-word suggestions. */
-    private fun previousWordForPrediction(): String? {
-        val text = currentInputConnection?.getTextBeforeCursor(64, 0)?.toString() ?: return null
+    private fun previousWordIn(text: String): String? {
         if (!text.endsWith(" ") || text.endsWith("  ")) return null
         val t = text.dropLast(1)
         var i = t.length
@@ -345,13 +346,24 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     /** Update the suggestion bar (work done off the UI thread). */
+    /**
+     * Update the suggestion bar shortly after typing pauses. Reading the text from the app is
+     * slow in some apps (web pages), so several keystrokes share one read.
+     */
+    private val refreshNow = Runnable { doRefreshTyping() }
+
     private fun refreshTyping() {
+        main.removeCallbacks(refreshNow)
+        main.postDelayed(refreshNow, 45)
+    }
+
+    private fun doRefreshTyping() {
         if (!::view.isInitialized || composing != null || listening) return
         val gen = ++generation
+        val textBefore = currentInputConnection?.getTextBeforeCursor(64, 0)?.toString() ?: ""
         // "=sum" before the cursor: show the answer (tap to put it in)
         if (!emoji) {
-            val textBefore = currentInputConnection?.getTextBeforeCursor(64, 0)?.toString()
-            val calc = textBefore?.let { Calculator.find(it) }
+            val calc = Calculator.find(textBefore)
             if (calc != null) {
                 val (token, result) = calc
                 val expr = token.removePrefix("=").trim()
@@ -361,10 +373,10 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         }
         val d = data
         if (d == null || !fieldAllowsCorrection || emoji) { showTyping(null, emptyList(), emptyList(), false); return }
-        val wb = wordBeforeCursor()
+        val wb = wordIn(textBefore)
         if (wb == null) {
             // after a space: suggest the next word
-            val prev = previousWordForPrediction()
+            val prev = previousWordIn(textBefore)
             val nw = nextWords
             if (prev == null || nw == null) { showTyping(null, emptyList(), emptyList(), false); return }
             val cap = shift > 0

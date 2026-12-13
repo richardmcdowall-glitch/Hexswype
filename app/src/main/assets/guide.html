@@ -103,8 +103,8 @@
     <summary>Quick reference</summary>
     <table>
       <tr><td>Hold for numbers</td><td>e1 t2 y3 i4 · r5 g6 u7 · f8 h9 · n0</td></tr>
-      <tr><td>Hold</td><td>o → ø · j → = · c → ! · v → ? · b → : · @ key → :</td></tr>
-      <tr><td>Hold + slide</td><td>a → å æ · p → " ' · l → ( ) · d → + − · m → * / · ? key → . , !</td></tr>
+      <tr><td>Hold</td><td>o → ø · j → = · c → ! · v → , · b → : · @ key → : · ? key → !</td></tr>
+      <tr><td>Hold + slide</td><td>a → å æ · p → " ' · l → ( ) · d → + − · m → * /</td></tr>
       <tr><td>Capitals</td><td>flick up on a letter · shift once / twice for caps lock</td></tr>
       <tr><td>Delete</td><td>tap = one letter · drag left = wipe, back right = undo · drag up = restore</td></tr>
       <tr><td>🖍️ space</td><td>drag = highlight words (hold at the edge to go on) · release = edit menu</td></tr>
@@ -131,8 +131,8 @@ key('@','@',off(0),cy(2),{hint:':'}); key('lspace','🖍️',off(1),cy(2),{cls:'
 key('f','f',off(2),cy(2),{hint:'8'}); key('h','h',off(3),cy(2),{hint:'9'});
 key('rspace','↔',off(4),cy(2),{cls:'sp'}); key('mode','😊',off(5),cy(2),{hint:'123'});
 [['z',''],['s',''],['d','+−'],['n','0'],['m','*/'],['j','='],['k','']].forEach(([k,h],c) => key(k,k,full(c),cy(3),{hint:h}));
-[['x',''],['c','!'],['v','?'],['b',':']].forEach(([k,h],c) => key(k,k,off(c),cy(4),{hint:h}));
-key('?','?',off(4),cy(4),{hint:'.,!'}); key('enter','⏎',off(5),cy(4),{cls:'en'});
+[['x',''],['c','!'],['v',','],['b',':']].forEach(([k,h],c) => key(k,k,off(c),cy(4),{hint:h}));
+key('?','?',off(4),cy(4),{hint:'!'}); key('enter','⏎',off(5),cy(4),{cls:'en'});
 key('shift','⇧',0.25*S,cy(2),{edge:true}); key('del','⌫',6.75*S,cy(2),{edge:true});
 const W = 7 * S, H = BAR + (4 * ROW + 2 * R) * S + 4;
 
@@ -279,9 +279,9 @@ const LESSONS = [
     goal: 'Type <em>blåbær</em>', check: v => /blåbær/i.test(v),
     demo: async c => { c.lang('NO'); await choose(c, 'a', ['å', 'æ'], 0); await choose(c, 'a', ['å', 'æ'], 1); await holdKey(c, 'o', 'ø'); c.bar('blåbær  ·  ø'); } },
   { id: 'punct', icon: '❗', title: 'Punctuation',
-    how: 'Question key (left of <kbd>⏎</kbd>): tap for <kbd>?</kbd>, hold and slide for . , !  Double-tap space for a full stop. Also hold <kbd>c</kbd> for !, <kbd>v</kbd> for ?, <kbd>b</kbd> for : and the <kbd>@</kbd> key for :',
+    how: 'Question key (left of <kbd>⏎</kbd>): tap for <kbd>?</kbd>, hold for <kbd>!</kbd>. Double-tap space for a full stop. Hold <kbd>v</kbd> for a comma, <kbd>c</kbd> for !, <kbd>b</kbd> for : and the <kbd>@</kbd> key for :',
     goal: 'Write a question <em>?</em> and an exclamation <em>!</em>', check: v => v.includes('?') && v.includes('!'),
-    demo: async c => { await tapKey(c, '?', '?'); await choose(c, '?', ['.', ',', '!'], 2); await holdKey(c, 'c', '!'); } },
+    demo: async c => { await tapKey(c, '?', '?'); await holdKey(c, '?', '!'); await holdKey(c, 'v', ','); await tapKey(c, 'rspace'); await tapKey(c, 'rspace'); c.bar('double space → ". "'); } },
   { id: 'delete', icon: '⌫', title: 'Delete by dragging',
     how: 'Tap <kbd>⌫</kbd> for one letter. Press and drag left to wipe letters as you go – drag back right in the same move to bring them back. Drag up to restore the last thing you deleted.',
     goal: 'Clear this box by dragging left from ⌫', prefill: 'Delete this whole sentence by dragging left from the delete key',
@@ -375,6 +375,7 @@ LESSONS.forEach((L, i) => {
     }
   };
   card.querySelector('.replay').onclick = e => { e.stopPropagation(); play(); };
+  ta.addEventListener('focus', () => { token++; if (board) board.layer.innerHTML = ''; });
   ta.addEventListener('input', () => {
     state.touched = true;
     if (!done[L.id] && L.check(ta.value, state)) complete(L, card, ta);
