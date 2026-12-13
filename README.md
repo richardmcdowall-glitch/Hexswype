@@ -7,7 +7,7 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 |---|---|---|
 | Letters | tap | letter |
 | Letters | quick flick up | capital letter |
-| Letters | hold | numbers as on Typewise (e1 t2 y3 i4 r5 g6 u7 f8 h9 n0), ø on o, = on j, ? on c, ! on v, : on b |
+| Letters | hold | numbers as on Typewise (e1 t2 y3 i4 r5 g6 u7 f8 h9 n0), ø on o, = on j, ! on c, ? on v, : on b |
 | @ key (left of the left space) | tap / hold | @ / : |
 | a / p / l / d / m | hold, then slide sideways, release | å æ / " ' / ( ) / + - / * / |
 | Full stop key (left of Enter, every page) | tap / hold and slide | . / , ? ! |
@@ -48,5 +48,7 @@ Every push to GitHub runs `.github/workflows/build.yml`. It builds the APK and a
 1. Download HexSwipe.apk on the phone and open it (allow installs from your browser when asked).
 2. Open the HexSwipe app → "Turn on HexSwipe" → enable it.
 3. "Choose keyboard" → HexSwipe.
+
+The HexSwipe app has an interactive guide (assets/guide.html): 13 animated lessons with "try it" boxes and progress.
 
 Clipboard history keeps the last 10 things copied while HexSwipe is your keyboard. Anything an app marks as sensitive (passwords) is skipped.

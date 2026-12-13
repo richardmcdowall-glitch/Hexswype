@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HexSwipe guide</title>
+<style>
+  :root {
+    --bg: #0b0b0d; --card: #17171b; --card2: #1f1f25; --key: #3a3a3c; --space: #6e6e70;
+    --text: #f2f2f5; --dim: #9a9aa3; --accent: #6f9bff; --accent2: #a07bff; --ok: #3ccf8e;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 28px 20px 18px; background:
+      radial-gradient(120% 140% at 0% 0%, #2a3a7a 0%, transparent 55%),
+      radial-gradient(120% 140% at 100% 0%, #4a2a7a 0%, transparent 55%); }
+  h1 { margin: 0 0 4px; font-size: 28px; letter-spacing: -0.5px; }
+  .sub { color: var(--dim); margin: 0; }
+  .progress { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
+  .ring { width: 62px; height: 62px; }
+  .ring circle { fill: none; stroke-width: 7; }
+  .ring .track { stroke: #2b2b33; }
+  .ring .fill { stroke: url(#grad); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%;
+    transition: stroke-dashoffset .6s ease; }
+  .ring text { fill: var(--text); font-size: 15px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+  .progress b { display: block; font-size: 17px; }
+  .progress span { color: var(--dim); font-size: 14px; }
+  main { padding: 6px 14px 40px; }
+  .lesson { background: var(--card); border-radius: 18px; margin: 12px 0; overflow: hidden;
+    border: 1px solid #23232a; transition: border-color .3s; }
+  .lesson.done { border-color: #2c6b52; }
+  .head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; }
+  .icon { width: 42px; height: 42px; flex: none; display: grid; place-items: center; font-size: 22px;
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+    background: linear-gradient(135deg, #2f3d78, #4b2f78); }
+  .lesson.done .icon { background: linear-gradient(135deg, #1f7a57, #2aa37a); }
+  .head h2 { font-size: 17px; margin: 0; flex: 1; }
+  .head .tick { color: var(--ok); font-weight: 700; opacity: 0; transition: opacity .3s; }
+  .lesson.done .tick { opacity: 1; }
+  .chev { color: var(--dim); transition: transform .3s; }
+  .lesson.open .chev { transform: rotate(90deg); }
+  .body { display: none; padding: 0 16px 16px; }
+  .lesson.open .body { display: block; animation: rise .35s ease; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .how { color: #d6d6dc; margin: 0 0 12px; }
+  .how kbd { background: var(--key); border-radius: 6px; padding: 1px 7px; font: inherit; font-weight: 600; }
+  .demo { background: #000; border-radius: 14px; padding: 8px 6px 6px; position: relative; }
+  .demo svg { width: 100%; display: block; }
+  .replay { display: block; margin: 8px 0 0 auto; background: #23232b; color: var(--text); border: 0;
+    border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 13px; }
+  .goal { margin: 14px 0 6px; font-weight: 600; }
+  .goal em { color: var(--accent); font-style: normal; }
+  textarea { width: 100%; min-height: 62px; border-radius: 12px; border: 1px solid #33333d; background: var(--card2);
+    color: var(--text); padding: 10px 12px; font: inherit; resize: vertical; outline: none; }
+  textarea:focus { border-color: var(--accent); }
+  .status { margin-top: 8px; font-size: 14px; color: var(--dim); min-height: 20px; }
+  .lesson.done .status { color: var(--ok); }
+  .manual { margin-top: 8px; background: #26262e; color: var(--text); border: 0; border-radius: 10px; padding: 8px 14px; font: inherit; }
+  details { background: var(--card); border-radius: 18px; padding: 14px 16px; margin-top: 18px; border: 1px solid #23232a; }
+  summary { font-weight: 700; cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+  td { padding: 7px 4px; border-top: 1px solid #26262e; vertical-align: top; }
+  td:first-child { color: var(--accent); white-space: nowrap; padding-right: 10px; font-weight: 600; }
+  .reset { display: block; margin: 22px auto 0; background: none; border: 1px solid #33333d; color: var(--dim);
+    border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 14px; }
+  .burst { position: fixed; pointer-events: none; width: 10px; height: 11px; z-index: 9;
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); animation: fly 900ms ease-out forwards; }
+  @keyframes fly { to { transform: translate(var(--dx), var(--dy)) rotate(240deg); opacity: 0; } }
+  /* svg */
+  .k { fill: var(--key); } .k.sp { fill: var(--space); } .k.en { fill: #4a6cf7; } .k.on { fill: #3e5480; }
+  .lbl { fill: #fff; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+  .hint { fill: #9a9aa3; font-size: 8px; text-anchor: middle; dominant-baseline: central; }
+  .edge { fill: #fff; font-size: 14px; text-anchor: middle; dominant-baseline: central; }
+  .bar { fill: #1a1a1e; } .barTxt { fill: #fff; font-size: 11px; text-anchor: middle; dominant-baseline: central; }
+  .barTxt.blue { fill: var(--accent); font-weight: 700; }
+  .trail { fill: none; stroke: rgba(90,150,255,.85); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+  .finger { fill: rgba(255,255,255,.9); stroke: rgba(111,155,255,.9); stroke-width: 3; }
+  .pop rect { fill: #2a2a31; } .pop .opt { fill: #3a3a42; } .pop .opt.sel { fill: #4a6cf7; }
+  .pop text { fill: #fff; font-size: 14px; text-anchor: middle; dominant-baseline: central; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs><linearGradient id="grad" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#6f9bff"/><stop offset="1" stop-color="#a07bff"/></linearGradient></defs>
+</svg>
+
+<header>
+  <h1>HexSwipe</h1>
+  <p class="sub">Tap a lesson to watch it, then try it yourself with HexSwipe.</p>
+  <div class="progress">
+    <svg class="ring" viewBox="0 0 62 62"><circle class="track" cx="31" cy="31" r="25"/>
+      <circle class="fill" id="ringFill" cx="31" cy="31" r="25"/><text x="31" y="31" id="ringTxt">0</text></svg>
+    <div><b id="progTitle">Let's start</b><span id="progSub">13 lessons</span></div>
+  </div>
+</header>
+
+<main id="lessons"></main>
+
+<main>
+  <details>
+    <summary>Quick reference</summary>
+    <table>
+      <tr><td>Hold for numbers</td><td>e1 t2 y3 i4 · r5 g6 u7 · f8 h9 · n0</td></tr>
+      <tr><td>Hold</td><td>o → ø · j → = · c → ! · v → ? · b → : · @ key → :</td></tr>
+      <tr><td>Hold + slide</td><td>a → å æ · p → " ' · l → ( ) · d → + − · m → * / · full stop → , ? !</td></tr>
+      <tr><td>Capitals</td><td>flick up on a letter · shift once / twice for caps lock</td></tr>
+      <tr><td>Delete</td><td>tap = one letter · drag left = wipe, back right = undo · drag up = restore</td></tr>
+      <tr><td>Left space</td><td>drag = highlight words (hold at the edge to go on) · release = edit menu</td></tr>
+      <tr><td>Right space</td><td>drag = move cursor · double-tap space = ". "</td></tr>
+      <tr><td>Bar</td><td>🎤 voice · EN/NO language · blue word = autocorrect (delete undoes)</td></tr>
+      <tr><td>Calculator</td><td>=125*12 → tap the answer</td></tr>
+      <tr><td>😊/123 key</td><td>top: emoji · bottom: symbols (¥?± for maths &amp; currency)</td></tr>
+      <tr><td>Hold Enter</td><td>handwriting pad</td></tr>
+    </table>
+  </details>
+  <button class="reset" id="reset">Start the lessons again</button>
+</main>
+
+<script>
+// ------------------------------------------------------------------ keyboard model (same grid as the app)
+const ROW = Math.sqrt(3) / 2, R = 1 / Math.sqrt(3), S = 40, BAR = 30;
+const cy = r => BAR + (R + r * ROW) * S;
+const off = c => (c + 1) * S, full = c => (c + 0.5) * S;
+const KEYS = {};
+function key(name, label, x, y, opts = {}) { KEYS[name] = Object.assign({ name, label, x, y }, opts); }
+[['w',''],['e','1'],['t','2'],['y','3'],['i','4'],['o','ø']].forEach(([k,h],c) => key(k,k,off(c),cy(0),{hint:h}));
+[['q',''],['a','åæ'],['r','5'],['g','6'],['u','7'],['l','()'],['p','"\'']].forEach(([k,h],c) => key(k,k,full(c),cy(1),{hint:h}));
+key('@','@',off(0),cy(2),{hint:':'}); key('lspace','',off(1),cy(2),{cls:'sp'});
+key('f','f',off(2),cy(2),{hint:'8'}); key('h','h',off(3),cy(2),{hint:'9'});
+key('rspace','',off(4),cy(2),{cls:'sp'}); key('mode','😊',off(5),cy(2),{hint:'123'});
+[['z',''],['s',''],['d','+−'],['n','0'],['m','*/'],['j','='],['k','']].forEach(([k,h],c) => key(k,k,full(c),cy(3),{hint:h}));
+[['x',''],['c','!'],['v','?'],['b',':']].forEach(([k,h],c) => key(k,k,off(c),cy(4),{hint:h}));
+key('.','.',off(4),cy(4),{hint:',?!'}); key('enter','⏎',off(5),cy(4),{cls:'en'});
+key('shift','⇧',0.25*S,cy(2),{edge:true}); key('del','⌫',6.75*S,cy(2),{edge:true});
+const W = 7 * S, H = BAR + (4 * ROW + 2 * R) * S + 4;
+
+function hexPoints(x, y, r) {
+  let p = [];
+  for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 90); p.push((x + r * Math.cos(a)).toFixed(1) + ',' + (y + r * Math.sin(a)).toFixed(1)); }
+  return p.join(' ');
+}
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+function buildBoard(host) {
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}` }, host);
+  el('rect', { x: 0, y: 0, width: W, height: BAR - 4, rx: 8, class: 'bar' }, svg);
+  const bar = {
+    mic: el('text', { x: 18, y: (BAR - 4) / 2, class: 'barTxt' }, svg, '🎤'),
+    mid: el('text', { x: W / 2, y: (BAR - 4) / 2, class: 'barTxt' }, svg, ''),
+    lang: el('text', { x: W - 18, y: (BAR - 4) / 2, class: 'barTxt' }, svg, 'EN'),
+  };
+  const shapes = {};
+  for (const k of Object.values(KEYS)) {
+    if (!k.edge) shapes[k.name] = el('polygon', { points: hexPoints(k.x, k.y, R * S * 0.95), class: 'k ' + (k.cls || '') }, svg);
+    if (k.edge) el('text', { x: k.x, y: k.y, class: 'edge' }, svg, k.label);
+    else if (k.label) el('text', { x: k.x, y: k.y + (k.hint && k.hint.length > 2 ? 3 : 0), class: 'lbl' }, svg, k.label);
+    if (k.hint) {
+      const long = k.hint.length > 2;
+      el('text', { x: long ? k.x : k.x + 0.24 * S, y: long ? k.y - 0.24 * S : k.y - 0.2 * S, class: 'hint' }, svg, long ? k.hint.split('').join(' ') : k.hint);
+    }
+  }
+  const layer = el('g', {}, svg);
+  return { svg, shapes, bar, layer };
+}
+
+// ------------------------------------------------------------------ animation helpers
+let token = 0;
+class Stop extends Error {}
+const sleep = (ms, t) => new Promise((res, rej) => setTimeout(() => t === token ? res() : rej(new Stop()), ms));
+const pos = n => typeof n === 'string' ? { x: KEYS[n].x, y: KEYS[n].y } : n;
+
+async function demoRun(b, fn) {
+  const t = ++token;
+  b.layer.innerHTML = ''; b.bar.mid.textContent = ''; b.bar.mid.classList.remove('blue');
+  for (const s of Object.values(b.shapes)) s.classList.remove('on');
+  const ctx = makeCtx(b, t);
+  try { await fn(ctx); await sleep(1400, t); ctx.clear(); } catch (e) { if (!(e instanceof Stop)) throw e; }
+}
+
+function makeCtx(b, t) {
+  let finger = null, trail = null, pts = [];
+  const ctx = {
+    wait: ms => sleep(ms, t),
+    press(n, on = true) { const s = b.shapes[n]; if (s) s.classList.toggle('on', on); },
+    bar(text, blue = false) { b.bar.mid.textContent = text; b.bar.mid.classList.toggle('blue', blue); },
+    lang(text) { b.bar.lang.textContent = text; },
+    put(p) {
+      p = pos(p);
+      if (!finger) finger = el('circle', { r: 9, class: 'finger' }, b.layer);
+      finger.setAttribute('cx', p.x); finger.setAttribute('cy', p.y);
+      if (trail) { pts.push(p.x.toFixed(1) + ',' + p.y.toFixed(1)); trail.setAttribute('points', pts.join(' ')); }
+    },
+    trail(on) {
+      if (on) { pts = []; trail = el('polyline', { class: 'trail', points: '' }, b.layer); if (finger) b.layer.appendChild(finger); }
+      else { if (trail) trail.remove(); trail = null; }
+    },
+    async move(from, to, ms) {
+      from = pos(from); to = pos(to);
+      const steps = Math.max(6, Math.round(ms / 16));
+      for (let i = 0; i <= steps; i++) {
+        const f = i / steps, e = f < .5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+        ctx.put({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e });
+        await sleep(ms / steps, t);
+      }
+    },
+    lift() { if (finger) finger.remove(); finger = null; },
+    bubble(text, at, dy = -0.95) {
+      at = pos(at);
+      const g = el('g', {}, b.layer);
+      const w = Math.max(30, text.length * 10 + 16);
+      el('rect', { x: at.x - w / 2, y: at.y + dy * S - 16, width: w, height: 30, rx: 8, fill: '#55555c' }, g);
+      el('text', { x: at.x, y: at.y + dy * S - 1, class: 'lbl' }, g, text);
+      return g;
+    },
+    popup(options, at, sel) {
+      at = pos(at);
+      const g = el('g', { class: 'pop' }, b.layer);
+      const ow = 30, w = ow * options.length;
+      let left = Math.min(Math.max(at.x - ow / 2, 4), W - w - 4);
+      const top = at.y - 0.35 * S - 30;
+      el('rect', { x: left - 3, y: top - 3, width: w + 6, height: 30, rx: 8 }, g);
+      options.forEach((o, i) => {
+        el('rect', { x: left + i * ow + 1, y: top, width: ow - 2, height: 24, rx: 6, class: 'opt' + (i === sel ? ' sel' : '') }, g);
+        el('text', { x: left + i * ow + ow / 2, y: top + 12 }, g, o);
+      });
+      return g;
+    },
+    clear() { b.layer.innerHTML = ''; finger = null; trail = null; },
+  };
+  return ctx;
+}
+
+async function tapKey(c, n, show) { c.put(n); c.press(n); const bb = show ? c.bubble(show, n) : null; await c.wait(220); c.press(n, false); if (bb) bb.remove(); await c.wait(120); }
+async function holdKey(c, n, out) { c.put(n); c.press(n); await c.wait(550); const bb = c.bubble(out, n); await c.wait(500); c.press(n, false); bb.remove(); c.lift(); await c.wait(200); }
+async function choose(c, n, opts, pick) {
+  c.put(n); c.press(n); await c.wait(550);
+  let pop = c.popup(opts, n, 0); await c.wait(350);
+  const base = pos(n);
+  for (let i = 1; i <= pick; i++) {
+    await c.move({ x: base.x + (i - 1) * 30, y: base.y }, { x: base.x + i * 30, y: base.y }, 220);
+    pop.remove(); pop = c.popup(opts, n, i); await c.wait(250);
+  }
+  await c.wait(300); pop.remove(); c.press(n, false); c.lift(); await c.wait(250);
+}
+async function swipe(c, word, keys) {
+  c.trail(true); c.put(keys[0]); c.press(keys[0]); await c.wait(200);
+  for (let i = 1; i < keys.length; i++) { c.press(keys[i]); await c.move(keys[i - 1], keys[i], 280); }
+  await c.wait(150); c.trail(false); c.lift(); keys.forEach(k => c.press(k, false));
+  c.bar(word + '   ·   ' + (word === 'hello' ? 'help' : '…'), false);
+}
+
+// ------------------------------------------------------------------ lessons
+const emojiRe = /\p{Extended_Pictographic}/u;
+const LESSONS = [
+  { id: 'swipe', icon: '🌀', title: 'Swipe a word',
+    how: 'Slide across the letters without lifting your finger. The word appears; other guesses wait in the bar – tap one to swap.',
+    goal: 'Swipe <em>hello</em>', check: v => /hello/i.test(v),
+    demo: async c => { await swipe(c, 'hello', ['h', 'e', 'l', 'o']); } },
+  { id: 'caps', icon: '⬆️', title: 'Capitals with a flick',
+    how: 'Flick up on a letter for a capital. <kbd>⇧</kbd> once for one capital, twice for caps lock.',
+    goal: 'Type <em>Oslo</em> (flick the O)', check: v => /Oslo/.test(v),
+    demo: async c => { c.put('o'); c.press('o'); await c.move('o', { x: KEYS.o.x, y: KEYS.o.y - 26 }, 180); const bb = c.bubble('O', 'o'); await c.wait(500); bb.remove(); c.press('o', false); c.lift();
+      for (const k of ['s', 'l', 'o']) await tapKey(c, k, k); c.bar('Oslo'); } },
+  { id: 'numbers', icon: '🔢', title: 'Numbers without switching',
+    how: 'Hold a key for its small number: <kbd>e</kbd>1 <kbd>t</kbd>2 <kbd>y</kbd>3 <kbd>i</kbd>4 <kbd>r</kbd>5 <kbd>g</kbd>6 <kbd>u</kbd>7 <kbd>f</kbd>8 <kbd>h</kbd>9 <kbd>n</kbd>0.',
+    goal: 'Type <em>2026</em> by holding letters', check: v => /2026/.test(v),
+    demo: async c => { for (const [k, n] of [['t', '2'], ['n', '0'], ['t', '2'], ['g', '6']]) await holdKey(c, k, n); c.bar('2026'); } },
+  { id: 'norsk', icon: '🇳🇴', title: 'Æ, Ø and Å',
+    how: 'Hold <kbd>o</kbd> for ø. Hold <kbd>a</kbd>, then slide sideways to pick å or æ and let go.',
+    goal: 'Type <em>blåbær</em>', check: v => /blåbær/i.test(v),
+    demo: async c => { c.lang('NO'); await choose(c, 'a', ['å', 'æ'], 0); await choose(c, 'a', ['å', 'æ'], 1); await holdKey(c, 'o', 'ø'); c.bar('blåbær  ·  ø'); } },
+  { id: 'punct', icon: '❗', title: 'Punctuation',
+    how: 'Full stop key (left of <kbd>⏎</kbd>): tap for <kbd>.</kbd>, hold and slide for , ? !  Also hold <kbd>c</kbd> for !, <kbd>v</kbd> for ?, <kbd>b</kbd> for : and the <kbd>@</kbd> key for :',
+    goal: 'Write a question <em>?</em> and an exclamation <em>!</em>', check: v => v.includes('?') && v.includes('!'),
+    demo: async c => { await choose(c, '.', [',', '?', '!'], 1); await holdKey(c, 'c', '!'); await holdKey(c, 'v', '?'); } },
+  { id: 'delete', icon: '⌫', title: 'Delete by dragging',
+    how: 'Tap <kbd>⌫</kbd> for one letter. Press and drag left to wipe letters as you go – drag back right in the same move to bring them back. Drag up to restore the last thing you deleted.',
+    goal: 'Clear this box by dragging left from ⌫', prefill: 'Delete this whole sentence by dragging left from the delete key',
+    check: (v, t) => t.touched && v.trim() === '',
+    demo: async c => { c.trail(true); c.put('del'); c.press('del'); await c.wait(250); c.bar('wiping letters…');
+      await c.move('del', { x: KEYS.del.x - 4.5 * S, y: KEYS.del.y }, 1300); c.bar('…and bringing them back');
+      await c.move({ x: KEYS.del.x - 4.5 * S, y: KEYS.del.y }, { x: KEYS.del.x - 2 * S, y: KEYS.del.y }, 700);
+      c.trail(false); c.press('del', false); c.lift(); } },
+  { id: 'select', icon: '✍️', title: 'Highlight and edit',
+    how: 'Press the left space and drag to highlight words – hold at the screen edge to keep going. Let go for 📋 Copy, ✂️ Cut, 📥 Paste, 🗂️ Clipboard, 🔍 Search and 🔠 Change case.',
+    goal: 'Make this shout: <em>MAKE ME SHOUT</em> (use 🔠 twice)', prefill: 'make me shout',
+    check: v => /MAKE ME SHOUT/.test(v),
+    demo: async c => { c.trail(true); c.put('lspace'); c.press('lspace'); await c.wait(250); c.bar('highlighting words…');
+      await c.move('lspace', { x: 8, y: KEYS.lspace.y }, 800); await c.wait(500); c.trail(false); c.press('lspace', false); c.lift();
+      c.bar('📋  ✂️  📥  🗂️  🔍  🔠'); await c.wait(1200); } },
+  { id: 'cursor', icon: '↔️', title: 'Move the cursor',
+    how: 'Drag along the right space bar to move the cursor left or right, letter by letter.',
+    goal: 'Turn it into <em>Hello big world</em>', prefill: 'Hello world', check: v => /hello big world/i.test(v),
+    demo: async c => { c.put('rspace'); c.press('rspace'); await c.wait(200); c.bar('◀ cursor');
+      await c.move('rspace', { x: KEYS.rspace.x - 1.6 * S, y: KEYS.rspace.y }, 900);
+      await c.move({ x: KEYS.rspace.x - 1.6 * S, y: KEYS.rspace.y }, { x: KEYS.rspace.x + 0.8 * S, y: KEYS.rspace.y }, 700);
+      c.bar('cursor ▶'); c.press('rspace', false); c.lift(); } },
+  { id: 'calc', icon: '🧮', title: 'Pocket calculator',
+    how: 'Type <kbd>=</kbd> and a sum (hold <kbd>j</kbd> for =, <kbd>d</kbd> for + −, <kbd>m</kbd> for * /). Tap the blue answer in the bar.',
+    goal: 'Work out <em>=125*12</em> and tap the answer', check: v => /1500/.test(v),
+    demo: async c => { await holdKey(c, 'j', '='); for (const [k, n] of [['e', '1'], ['t', '2'], ['r', '5']]) await holdKey(c, k, n);
+      await choose(c, 'm', ['*', '/'], 0); for (const [k, n] of [['e', '1'], ['t', '2']]) await holdKey(c, k, n);
+      c.bar('= 1500', true); await c.wait(600); } },
+  { id: 'emoji', icon: '😊', title: 'Emoji',
+    how: 'Tap the top half of the <kbd>😊/123</kbd> key. Your recent emoji come first; tabs along the bottom change page.',
+    goal: 'Add any emoji', check: v => emojiRe.test(v),
+    demo: async c => { c.put({ x: KEYS.mode.x, y: KEYS.mode.y - 8 }); c.press('mode'); await c.wait(300); c.press('mode', false); c.lift();
+      c.bar('😀 😂 🥰 👍 🎉 ❤️'); await c.wait(900); } },
+  { id: 'voice', icon: '🎤', title: 'Voice typing',
+    how: 'Tap 🎤 at the left of the bar and speak; tap again to stop. EN / NO picks the language.',
+    goal: 'Say a short sentence', check: v => v.trim().split(/\s+/).length >= 3,
+    demo: async c => { c.put({ x: 18, y: (BAR - 4) / 2 }); await c.wait(300); c.lift(); c.bar('Listening… 🔴');
+      await c.wait(900); c.bar('🎤 see you at the meeting'); await c.wait(700); } },
+  { id: 'hand', icon: '🖊️', title: 'Handwriting',
+    how: 'Hold <kbd>⏎</kbd> to open the writing pad. Write a word with your finger and pause – it is typed for you. ⌨ ABC goes back.',
+    goal: 'Hold ⏎ and write <em>hi</em>', check: v => /hi/i.test(v),
+    demo: async c => { c.put('enter'); c.press('enter'); await c.wait(600); c.press('enter', false); c.lift();
+      c.trail(true); const x0 = 2.2 * S, y0 = cy(1);
+      const pts = [[0,0],[0,60],[0,30],[25,25],[35,35],[35,60],[50,60],[55,25],[55,25],[55,10]];
+      c.put({ x: x0, y: y0 });
+      for (let i = 1; i < pts.length; i++) await c.move({ x: x0 + pts[i-1][0], y: y0 + pts[i-1][1] }, { x: x0 + pts[i][0], y: y0 + pts[i][1] }, 160);
+      c.trail(false); c.lift(); c.bar('hi'); } },
+  { id: 'learn', icon: '🧠', title: 'Autocorrect that learns',
+    how: 'A <span style="color:var(--accent);font-weight:700">blue</span> word in the bar is what space will turn your word into. Press ⌫ straight after to undo – HexSwipe then remembers your spelling. After a space it suggests your next word.',
+    goal: 'Type <em>teh</em> and a space – watch it become “the”', check: v => /\bthe\b/i.test(v),
+    demo: async c => { for (const k of ['t', 'e', 'h']) await tapKey(c, k, k); c.bar('the', true); await c.wait(700);
+      await tapKey(c, 'rspace'); c.bar('next:  first · same · most'); } },
+];
+
+// ------------------------------------------------------------------ UI
+let done = {};
+try { done = JSON.parse(localStorage.getItem('hexswipe-done') || '{}'); } catch (e) {}
+const save = () => { try { localStorage.setItem('hexswipe-done', JSON.stringify(done)); } catch (e) {} };
+const host = document.getElementById('lessons');
+const cards = [];
+
+LESSONS.forEach((L, i) => {
+  const card = document.createElement('section');
+  card.className = 'lesson' + (done[L.id] ? ' done' : '');
+  card.innerHTML = `
+    <div class="head"><div class="icon">${L.icon}</div><h2>${i + 1}. ${L.title}</h2><span class="tick">✓</span><span class="chev">›</span></div>
+    <div class="body">
+      <p class="how">${L.how}</p>
+      <div class="demo"></div>
+      <button class="replay">▶ Watch again</button>
+      <p class="goal">Try it: ${L.goal}</p>
+      <textarea placeholder="Type here with HexSwipe…" autocapitalize="sentences"></textarea>
+      <div class="status">${done[L.id] ? 'Mastered ✓' : ''}</div>
+      ${L.manual ? '<button class="manual">Mark as done</button>' : ''}
+    </div>`;
+  host.appendChild(card);
+  const ta = card.querySelector('textarea');
+  const state = { touched: false };
+  if (L.prefill) ta.value = L.prefill;
+  let board = null;
+  const play = () => { if (board) demoRun(board, L.demo); };
+  card.querySelector('.head').onclick = () => {
+    const open = !card.classList.contains('open');
+    cards.forEach(c => c.classList.remove('open'));
+    token++;
+    if (open) {
+      card.classList.add('open');
+      if (!board) board = buildBoard(card.querySelector('.demo'));
+      play();
+      setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    }
+  };
+  card.querySelector('.replay').onclick = e => { e.stopPropagation(); play(); };
+  ta.addEventListener('input', () => {
+    state.touched = true;
+    if (!done[L.id] && L.check(ta.value, state)) complete(L, card, ta);
+  });
+  cards.push(card);
+});
+
+function complete(L, card, ta) {
+  done[L.id] = true; save();
+  card.classList.add('done');
+  card.querySelector('.status').textContent = 'Mastered ✓  Nice!';
+  const r = ta.getBoundingClientRect();
+  burst(r.left + r.width / 2, r.top + 20);
+  updateProgress();
+}
+
+function burst(x, y) {
+  const colours = ['#6f9bff', '#a07bff', '#3ccf8e', '#ffd166', '#ff7aa8'];
+  for (let i = 0; i < 26; i++) {
+    const p = document.createElement('div');
+    p.className = 'burst';
+    const a = Math.random() * Math.PI * 2, d = 60 + Math.random() * 110;
+    p.style.left = x + 'px'; p.style.top = y + 'px';
+    p.style.background = colours[i % colours.length];
+    p.style.setProperty('--dx', Math.cos(a) * d + 'px');
+    p.style.setProperty('--dy', Math.sin(a) * d - 40 + 'px');
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 950);
+  }
+}
+
+function updateProgress() {
+  const n = LESSONS.filter(L => done[L.id]).length, total = LESSONS.length;
+  const c = 2 * Math.PI * 25, f = document.getElementById('ringFill');
+  f.style.strokeDasharray = c; f.style.strokeDashoffset = c * (1 - n / total);
+  document.getElementById('ringTxt').textContent = n;
+  document.getElementById('progTitle').textContent =
+    n === 0 ? "Let's start" : n === total ? 'HexSwipe master 🏆' : n >= total / 2 ? 'Getting quick!' : 'Good start';
+  document.getElementById('progSub').textContent = `${n} of ${total} lessons mastered`;
+}
+
+document.getElementById('reset').onclick = () => {
+  done = {}; save();
+  cards.forEach(c => { c.classList.remove('done'); c.querySelector('.status').textContent = ''; });
+  updateProgress();
+};
+updateProgress();
+</script>
+</body>
+</html>
