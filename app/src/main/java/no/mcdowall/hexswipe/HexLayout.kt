@@ -51,7 +51,7 @@ object HexLayout {
 
     /**
      * Letter page. Hold a key for the small character shown on it:
-     * numbers as on Typewise (e1 t2 y3 i4 r5 g6 u7 f8 h9 n0), ø on o, å/æ on a, " on p, ( ) on l, + - on d, * / on m, = on j, @ on v.
+     * numbers as on Typewise (e1 t2 y3 i4 r5 g6 u7 f8 h9 n0), ø on o, å/æ on a, " on p, ( ) on l, + - on d, * / on m, = on j, , on c, . on v.
      */
     fun letters(norwegian: Boolean = false): List<Key> {
         val k = mutableListOf<Key>()
@@ -71,8 +71,8 @@ object HexLayout {
         k += letter("u", fullX(4), 1, "7")
         k += letter("l", fullX(5), 1, "(", ")")
         k += letter("p", fullX(6), 1, "\"")
-        // Row 2: [, .] [space] f h [space] [! ?]   + shift / delete in the edge gaps
-        k += Key(KType.SPLIT, ".", offX(0), cy(2), hold = ":", top = ",", bottom = ".")
+        // Row 2: [@] [space] f h [space] [! ?]   + shift / delete in the edge gaps
+        k += Key(KType.CHAR, "@", offX(0), cy(2), hold = ":")
         k += Key(KType.SPACE, "", offX(1), cy(2))
         k += letter("f", offX(2), 2, "8")
         k += letter("h", offX(3), 2, "9")
@@ -89,8 +89,10 @@ object HexLayout {
         k += letter("j", fullX(5), 3, "=")
         k += letter("k", fullX(6), 3)
         // Row 4: x c v b [emoji/123] [enter]
-        listOf("x", "c").forEachIndexed { c, ch -> k += letter(ch, offX(c), 4) }
-        k += letter("v", offX(2), 4, "@")
+        // comma on c, full stop on v
+        k += letter("x", offX(0), 4)
+        k += letter("c", offX(1), 4, ",")
+        k += letter("v", offX(2), 4, ".")
         k += letter("b", offX(3), 4, ":")
         k += Key(KType.MODE, "123", offX(4), cy(4), top = "😊", bottom = "123")
         k += Key(KType.ENTER, "⏎", offX(5), cy(4))

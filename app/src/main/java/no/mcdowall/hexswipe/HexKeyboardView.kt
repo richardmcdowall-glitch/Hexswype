@@ -27,11 +27,13 @@ interface KeyboardActions {
     fun onSpace()
     fun onCursor(steps: Int)
     fun onDeleteTap()
-    fun onDeleteRepeat()
-    fun onDeleteWordsPreview(words: Int): String
-    fun onDeleteWordsCommit(words: Int)
+    fun onDeleteChars(count: Int)          // live delete while dragging left from delete
+    fun onDeleteDragEnd()
     fun onRestorePreview(): String?
     fun onRestore()
+    fun onSelect(count: Int)               // left space drag: >0 selects left, <0 right
+    fun onSelectEnd()                      // release: open the edit menu
+    fun onMenu(id: String)
     fun onEnter()
     fun onShift()
     fun onSymbols()
@@ -70,6 +72,9 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         set(v) { field = v; invalidate() }
     var barMessage: String? = null                 // voice / status text in the bar
         set(v) { field = v; invalidate() }
+    var menuPage = 0                               // 0 none, 1 edit menu, 2 clipboard history
+        set(v) { field = v; invalidate() }
+    var clips: List<String> = emptyList()
 
     // ---- geometry ----
     private var u = 1f            // pixels per key unit
@@ -101,7 +106,12 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private val cEnter = Color.rgb(74, 108, 247)
 
     // ---- touch state ----
-    private enum class Mode { NONE, KEY, SWIPE, SPACE_DRAG, DELETE, DELETE_DRAG, DONE, BAR, CHOOSER, EMOJI }
+    private enum class Mode { NONE, KEY, SWIPE, SPACE_DRAG, SELECT_DRAG, DELETE, DELETE_DRAG, DONE, BAR, CHOOSER, EMOJI, PANEL }
+
+    // buttons of the edit menu / clipboard panel
+    private class PanelButton(val id: String, val icon: String, val label: String, val rect: RectF)
+    private var panelTarget: PanelButton? = null
+    private var menuArmed = false                 // left space held long enough to open the menu
 
     // what a touch on the emoji panel hit
     private class EmojiTarget(val kind: Int, val value: String = "", val page: Int = 0, val rect: RectF)
@@ -115,7 +125,8 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private val path = ArrayList<Float>()        // key units
     private val swipeKeys = LinkedHashSet<Key>()
     private var cursorSteps = 0
-    private var deleteWords = 0
+    private var deleteCount = 0
+    private var selectCount = 0
     private var restoreArmed = false
     private var preview: String? = null           // text shown in the bar during delete gestures
     private var pressed: Key? = null
@@ -127,16 +138,9 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
 
     private val uiHandler = Handler(Looper.getMainLooper())
     private val longPress = Runnable { fireLongPress() }
-    private val repeatDelete = object : Runnable {
-        override fun run() {
-            if (mode == Mode.DELETE) {
-                actions.onDeleteRepeat()
-                repeating = true
-                uiHandler.postDelayed(this, 55)
-            }
-        }
+    private val spaceHold = Runnable {
+        if (mode == Mode.KEY) { menuArmed = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
     }
-    private var repeating = false
 
     // ---------------------------------------------------------------- layout
 
@@ -168,6 +172,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     override fun onDraw(canvas: Canvas) {
         canvas.drawColor(Color.BLACK)
         drawBar(canvas)
+        if (menuPage > 0) { drawPanel(canvas); return }
         if (emojiMode) { drawEmoji(canvas); return }
         for (k in keys) drawKey(canvas, k)
         if (mode == Mode.SWIPE && path.size >= 4) {
@@ -195,6 +200,71 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         textPaint.textSize = 0.55f * u
         canvas.drawText(label, r.centerX(), r.centerY() - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
         textPaint.textSize = letterSize
+    }
+
+    // ---------------------------------------------------------------- edit menu / clipboard
+
+    private fun panelButtons(): List<PanelButton> {
+        val out = ArrayList<PanelButton>()
+        val panelH = HexLayout.HEIGHT * u
+        val rowH = 0.8f * u
+        val gridH = panelH - rowH
+        val top = barH + gridH
+        val gap = 0.08f * u
+        if (menuPage == 1) {
+            val items = listOf(
+                Triple("copy", "📋", "Copy"), Triple("cut", "✂️", "Cut"), Triple("paste", "📥", "Paste"),
+                Triple("clips", "🗂️", "Clipboard"), Triple("search", "🔍", "Search"), Triple("case", "🔠", "Aa → AA")
+            )
+            val w = width / 3f
+            val h = gridH / 2f
+            items.forEachIndexed { i, (id, icon, label) ->
+                val l = (i % 3) * w
+                val t = barH + (i / 3) * h
+                out += PanelButton(id, icon, label, RectF(l + gap, t + gap, l + w - gap, t + h - gap))
+            }
+            out += PanelButton("close", "✖", "Close", RectF(gap, top + gap, width - gap, top + rowH - gap))
+        } else {
+            val w = width / 2f
+            val h = gridH / 5f
+            clips.take(10).forEachIndexed { i, c ->
+                val l = (i % 2) * w
+                val t = barH + (i / 2) * h
+                out += PanelButton("clip:$i", "", c.replace('\n', ' '), RectF(l + gap, t + gap, l + w - gap, t + h - gap))
+            }
+            out += PanelButton("back", "←", "Back", RectF(gap, top + gap, width / 2f - gap, top + rowH - gap))
+            out += PanelButton("close", "✖", "Close", RectF(width / 2f + gap, top + gap, width - gap, top + rowH - gap))
+        }
+        return out
+    }
+
+    private fun drawPanel(canvas: Canvas) {
+        val pt = panelTarget
+        val size = textPaint.textSize
+        for (b in panelButtons()) {
+            keyPaint.color = if (pt != null && pt.id == b.id) cKeyPressed else cKey
+            canvas.drawRoundRect(b.rect, 0.15f * u, 0.15f * u, keyPaint)
+            if (b.icon.isEmpty()) {
+                // clipboard entry: one line of text
+                textPaint.textSize = 0.28f * u
+                canvas.drawText(ellipsize(b.label, b.rect.width() * 0.9f), b.rect.centerX(),
+                    b.rect.centerY() - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
+            } else if (b.rect.height() < 0.9f * u) {
+                // bottom row: icon + label on one line
+                textPaint.textSize = 0.3f * u
+                canvas.drawText(b.icon + "  " + b.label, b.rect.centerX(),
+                    b.rect.centerY() - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
+            } else {
+                textPaint.textSize = 0.55f * u
+                canvas.drawText(b.icon, b.rect.centerX(), b.rect.centerY() - 0.05f * u, textPaint)
+                textPaint.textSize = 0.28f * u
+                canvas.drawText(b.label, b.rect.centerX(), b.rect.centerY() + 0.45f * u, textPaint)
+            }
+        }
+        if (menuPage == 2 && clips.isEmpty()) {
+            canvas.drawText("Things you copy will appear here (last 10)", width / 2f, barH + u, smallPaint)
+        }
+        textPaint.textSize = size
     }
 
     // ---------------------------------------------------------------- emoji panel
@@ -450,13 +520,19 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         val y = e.getY(index)
         downTime = SystemClock.uptimeMillis()
         if (y < barH) { mode = Mode.BAR; downX = x; return }
+        if (menuPage > 0) {
+            panelTarget = panelButtons().firstOrNull { it.rect.contains(x, y) } ?: return
+            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            mode = Mode.PANEL
+            invalidate()
+            return
+        }
         if (emojiMode) {
             val t = emojiTargets().firstOrNull { it.rect.contains(x, y) } ?: return
             emojiTarget = t
             performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             if (t.kind == EM_DEL) {
                 mode = Mode.DELETE
-                uiHandler.postDelayed(repeatDelete, 420)
             } else {
                 mode = Mode.EMOJI
             }
@@ -469,10 +545,8 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         pressed = k
         path += downX; path += downY
         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-        mode = when (k.type) {
-            KType.DELETE -> { uiHandler.postDelayed(repeatDelete, 420); Mode.DELETE }
-            else -> Mode.KEY
-        }
+        mode = if (k.type == KType.DELETE) Mode.DELETE else Mode.KEY
+        if (k.type == KType.SPACE && isLeftSpace(k)) uiHandler.postDelayed(spaceHold, 450)
         if (k.type == KType.LETTER || k.type == KType.CHAR || k.type == KType.SPLIT) {
             uiHandler.postDelayed(longPress, 380)
         }
@@ -501,44 +575,56 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 if (mode == Mode.SWIPE) invalidate()
             }
             KType.SPACE -> {
-                if (mode == Mode.KEY && abs(dx) > 0.25f) mode = Mode.SPACE_DRAG
-                if (mode == Mode.SPACE_DRAG) {
-                    val target = (dx / 0.32f).toInt()
-                    if (target != cursorSteps) { actions.onCursor(target - cursorSteps); cursorSteps = target }
+                if (isLeftSpace(k)) {
+                    // left space: drag to highlight text, release opens the edit menu
+                    if (mode == Mode.KEY && abs(dx) > 0.2f) { mode = Mode.SELECT_DRAG; uiHandler.removeCallbacks(spaceHold) }
+                    if (mode == Mode.SELECT_DRAG) {
+                        val n = if (dx < 0) charsFor(-dx) else -charsFor(dx)
+                        if (n != selectCount) { selectCount = n; actions.onSelect(n) }
+                    }
+                } else {
+                    // right space: drag to move the cursor
+                    if (mode == Mode.KEY && abs(dx) > 0.25f) mode = Mode.SPACE_DRAG
+                    if (mode == Mode.SPACE_DRAG) {
+                        val target = (dx / 0.32f).toInt()
+                        if (target != cursorSteps) { actions.onCursor(target - cursorSteps); cursorSteps = target }
+                    }
                 }
             }
             KType.DELETE -> {
-                if (repeating) return
-                if (dx < -0.3f || dy < -0.45f) {
-                    uiHandler.removeCallbacks(repeatDelete)
-                    mode = Mode.DELETE_DRAG
-                }
+                // drag left: delete letters live; drag back right (same stroke) puts them back
+                if (mode == Mode.DELETE && (dx < -0.15f || dy < -0.45f)) mode = Mode.DELETE_DRAG
                 if (mode == Mode.DELETE_DRAG) {
-                    if (dx < -0.3f) {
-                        restoreArmed = false
-                        val n = 1 + floor((-dx - 0.3f) / 0.6f).toInt()
-                        if (n != deleteWords) {
-                            deleteWords = n
-                            preview = "⌫ " + actions.onDeleteWordsPreview(n)
-                            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                            invalidate()
-                        }
-                    } else if (dy < -0.45f) {
-                        // drag up: bring back what was deleted
-                        deleteWords = 0
+                    val n = if (dx < 0f) charsFor(-dx) else 0
+                    if (n != deleteCount) {
+                        deleteCount = n
+                        actions.onDeleteChars(n)
+                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                    if (n == 0 && dy < -0.45f) {
+                        // drag up: bring back what was last deleted
                         val r = actions.onRestorePreview()
                         restoreArmed = r != null
                         preview = if (r != null) "↩ $r" else "nothing to restore"
-                        invalidate()
                     } else {
-                        deleteWords = 0; restoreArmed = false
-                        preview = "release to cancel"
-                        invalidate()
+                        restoreArmed = false
+                        preview = null
                     }
+                    invalidate()
                 }
             }
             else -> Unit
         }
+    }
+
+    private fun isLeftSpace(k: Key) = k.type == KType.SPACE && k.cx < HexLayout.WIDTH / 2f
+
+    /** Characters for a drag of [d] key units: one per 0.12 for the first 2 units, then faster. */
+    private fun charsFor(d: Float): Int {
+        if (d < 0.15f) return 0
+        val slow = (minOf(d, 2f) - 0.15f) / 0.12f
+        val fast = maxOf(0f, d - 2f) / 0.05f
+        return 1 + (slow + fast).toInt()
     }
 
     /** Short, quick, mostly-upward stroke on one key = capital letter. */
@@ -568,10 +654,12 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
 
     private fun finish() {
         uiHandler.removeCallbacks(longPress)
-        uiHandler.removeCallbacks(repeatDelete)
+        uiHandler.removeCallbacks(spaceHold)
         val k = downKey
         when (mode) {
             Mode.BAR -> barTap(downX)
+            Mode.PANEL -> panelTarget?.let { actions.onMenu(it.id) }
+            Mode.SELECT_DRAG -> actions.onSelectEnd()
             Mode.CHOOSER -> actions.onText(choices[choice])
             Mode.EMOJI -> emojiTarget?.let { t ->
                 when (t.kind) {
@@ -581,12 +669,9 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 }
             }
             Mode.SWIPE -> actions.onSwipe(path.toFloatArray())
-            Mode.KEY -> if (k != null) tap(k)
-            Mode.DELETE -> if (!repeating) actions.onDeleteTap()
-            Mode.DELETE_DRAG -> {
-                if (deleteWords > 0) actions.onDeleteWordsCommit(deleteWords)
-                else if (restoreArmed) actions.onRestore()
-            }
+            Mode.KEY -> if (k != null) { if (menuArmed) actions.onSelectEnd() else tap(k) }
+            Mode.DELETE -> actions.onDeleteTap()
+            Mode.DELETE_DRAG -> if (deleteCount == 0 && restoreArmed) actions.onRestore() else actions.onDeleteDragEnd()
             else -> Unit
         }
         reset()
@@ -623,7 +708,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
 
     private fun reset() {
         uiHandler.removeCallbacks(longPress)
-        uiHandler.removeCallbacks(repeatDelete)
+        uiHandler.removeCallbacks(spaceHold)
         mode = Mode.NONE
         pointerId = -1
         downKey = null
@@ -631,9 +716,11 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         path.clear()
         swipeKeys.clear()
         cursorSteps = 0
-        deleteWords = 0
+        deleteCount = 0
+        selectCount = 0
+        menuArmed = false
+        panelTarget = null
         restoreArmed = false
-        repeating = false
         preview = null
         choices = emptyList()
         emojiTarget = null

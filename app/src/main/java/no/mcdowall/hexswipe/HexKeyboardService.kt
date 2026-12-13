@@ -1,10 +1,15 @@
 package no.mcdowall.hexswipe
 
 import android.Manifest
+import android.app.SearchManager
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -16,6 +21,7 @@ import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
 import java.util.concurrent.Executors
 import kotlin.math.ln
 import kotlin.math.min
@@ -64,6 +70,16 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     // smart punctuation: a space we can move after . , ! ? : ;
     private var spaceJustTyped = false
 
+    // live delete drag / selection drag
+    private var dragBuffer: String? = null                // text before the cursor when the drag began
+    private var dragDeleted = 0
+    private var selAnchor = -1
+    private var selAfter = 0
+
+    // clipboard history (last 10, skips anything marked sensitive)
+    private val clips = ArrayList<String>()
+    private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { captureClip() }
+
     // voice typing
     private var recognizer: SpeechRecognizer? = null
     private var listening = false
@@ -81,6 +97,8 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             if (c > 0) item.substring(c + 1).toIntOrNull()?.let { usage[item.substring(0, c)] = it }
         }
         recentEmoji = (p.getString("recent_emoji", "") ?: "").split(" ").filter { it.isNotEmpty() }
+        clips.addAll((p.getString("clips", "") ?: "").split('\u001E').filter { it.isNotEmpty() }.take(10))
+        try { getSystemService(ClipboardManager::class.java)?.addPrimaryClipChangedListener(clipListener) } catch (_: Exception) {}
         loadData()
         loader.execute {
             val nw = NextWords(assets.open("bigrams_en.txt"), assets.open("bigrams_nb.txt"))
@@ -182,12 +200,14 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         applyLayout()
         updateAutoCaps()
         refreshTyping()
+        captureClip()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
         stopVoice()
         commitComposing()
+        if (::view.isInitialized) view.menuPage = 0
         if (unsaved > 0) saveLearning()
     }
 
@@ -527,63 +547,46 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
                 return
             }
         }
-        val word = composing
-        if (word != null) {
-            // Undo the whole swiped word (and the space put before it).
-            ic.setComposingText("", 1)
+        if (composing != null) {
+            // a swiped word: lock it in, then delete one letter like anything else
             ic.finishComposingText()
             composing = null
             options = emptyList()
             view.candidates = options
-            if (addedSpace) {
-                val b = ic.getTextBeforeCursor(1, 0)
-                if (b != null && b.toString() == " ") ic.deleteSurroundingText(1, 0)
-            }
-            restoreText = (if (addedSpace) " " else "") + word
-            addedSpace = false
-        } else {
-            val sel = ic.getSelectedText(0)
-            if (!sel.isNullOrEmpty()) ic.commitText("", 1)
-            else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
         }
+        val sel = ic.getSelectedText(0)
+        if (!sel.isNullOrEmpty()) ic.commitText("", 1)
+        else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
         lastWord = null
         updateAutoCaps()
     }
 
-    override fun onDeleteRepeat() {
-        lastCorrection = null
-        spaceJustTyped = false
-        lastWord = null
-        commitComposing()
-        sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
-    }
-
-    /** Characters covering the last [n] words before the cursor (with their spaces). */
-    private fun lastWords(n: Int): String {
-        val text = currentInputConnection?.getTextBeforeCursor(1000, 0)?.toString() ?: return ""
-        var i = text.length
-        repeat(n) {
-            while (i > 0 && text[i - 1].isWhitespace()) i--
-            while (i > 0 && !text[i - 1].isWhitespace()) i--
-        }
-        return text.substring(i)
-    }
-
-    override fun onDeleteWordsPreview(words: Int): String {
-        commitComposing()
-        return lastWords(words).trim()
-    }
-
-    override fun onDeleteWordsCommit(words: Int) {
+    /** Drag left from delete: keep exactly [count] letters deleted (fewer puts them back). */
+    override fun onDeleteChars(count: Int) {
         val ic = currentInputConnection ?: return
-        lastCorrection = null
-        spaceJustTyped = false
-        lastWord = null
-        commitComposing()
-        val chunk = lastWords(words)
-        if (chunk.isEmpty()) return
-        ic.deleteSurroundingText(chunk.length, 0)
-        restoreText = chunk
+        if (dragBuffer == null) {
+            lastCorrection = null
+            spaceJustTyped = false
+            lastWord = null
+            commitComposing()
+            dragBuffer = ic.getTextBeforeCursor(400, 0)?.toString() ?: ""
+            dragDeleted = 0
+        }
+        val buf = dragBuffer ?: return
+        val target = count.coerceIn(0, buf.length)
+        if (target > dragDeleted) {
+            ic.deleteSurroundingText(target - dragDeleted, 0)
+        } else if (target < dragDeleted) {
+            ic.commitText(buf.substring(buf.length - dragDeleted, buf.length - target), 1)
+        }
+        dragDeleted = target
+    }
+
+    override fun onDeleteDragEnd() {
+        val buf = dragBuffer
+        if (buf != null && dragDeleted > 0) restoreText = buf.substring(buf.length - dragDeleted)
+        dragBuffer = null
+        dragDeleted = 0
         updateAutoCaps()
     }
 
@@ -683,6 +686,128 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         refreshTyping()
     }
 
+    // ---------------------------------------------------------------- selection + edit menu
+
+    /** Absolute selection start/end in the field, or null if the app doesn't say. */
+    private fun selection(): Pair<Int, Int>? {
+        val et = currentInputConnection?.getExtractedText(ExtractedTextRequest(), 0) ?: return null
+        if (et.selectionStart < 0) return null
+        val a = et.startOffset + et.selectionStart
+        val b = et.startOffset + et.selectionEnd
+        return minOf(a, b) to maxOf(a, b)
+    }
+
+    /** Left space drag: select [count] letters left of where the drag began (negative = right). */
+    override fun onSelect(count: Int) {
+        val ic = currentInputConnection ?: return
+        if (selAnchor < 0) {
+            commitComposing()
+            lastCorrection = null
+            spaceJustTyped = false
+            selAnchor = selection()?.first ?: (ic.getTextBeforeCursor(100000, 0)?.length ?: return)
+            selAfter = ic.getTextAfterCursor(2000, 0)?.length ?: 0
+        }
+        if (count >= 0) ic.setSelection(maxOf(0, selAnchor - count), selAnchor)
+        else ic.setSelection(selAnchor, selAnchor + minOf(-count, selAfter))
+    }
+
+    override fun onSelectEnd() {
+        selAnchor = -1
+        view.clips = clips.toList()
+        view.menuPage = 1
+    }
+
+    override fun onMenu(id: String) {
+        val ic = currentInputConnection ?: return
+        fun close() { view.menuPage = 0 }
+        when {
+            id == "copy" -> {
+                ic.getSelectedText(0)?.toString()?.let { addClip(it) }
+                ic.performContextMenuAction(android.R.id.copy); close()
+            }
+            id == "cut" -> {
+                ic.getSelectedText(0)?.toString()?.let { addClip(it) }
+                ic.performContextMenuAction(android.R.id.cut); close()
+            }
+            id == "paste" -> { ic.performContextMenuAction(android.R.id.paste); close() }
+            id == "clips" -> { view.clips = clips.toList(); view.menuPage = 2 }
+            id.startsWith("clip:") -> {
+                id.removePrefix("clip:").toIntOrNull()?.let { i -> clips.getOrNull(i)?.let { ic.commitText(it, 1) } }
+                close()
+            }
+            id == "search" -> { webSearch(); close() }
+            id == "case" -> changeCase()          // stays open: tap again to cycle
+            id == "back" -> view.menuPage = 1
+            else -> close()
+        }
+        updateAutoCaps()
+    }
+
+    private fun webSearch() {
+        val ic = currentInputConnection ?: return
+        val q = ic.getSelectedText(0)?.toString()?.takeIf { it.isNotBlank() } ?: wordBeforeCursor()?.first ?: ""
+        try {
+            startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(q)))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) { flash("No browser found") }
+        }
+    }
+
+    /** Selected text (or the word before the cursor) cycles: lower -> Title -> UPPER -> lower. */
+    private fun changeCase() {
+        val ic = currentInputConnection ?: return
+        var sel = ic.getSelectedText(0)?.toString()
+        var range = selection()
+        if (sel.isNullOrEmpty()) {
+            val w = wordBeforeCursor()?.first ?: return
+            val end = range?.first ?: return
+            ic.setSelection(end - w.length, end)
+            sel = w
+            range = (end - w.length) to end
+        }
+        val start = range?.first ?: return
+        val title = sel.lowercase().split(" ").joinToString(" ") { it.replaceFirstChar { c -> c.uppercaseChar() } }
+        val next = when {
+            sel == sel.uppercase() && sel != sel.lowercase() -> sel.lowercase()
+            sel == sel.lowercase() -> title
+            else -> sel.uppercase()
+        }
+        ic.beginBatchEdit()
+        ic.commitText(next, 1)
+        ic.setSelection(start, start + next.length)
+        ic.endBatchEdit()
+    }
+
+    // ---------------------------------------------------------------- clipboard history
+
+    private fun captureClip() {
+        try {
+            val cm = getSystemService(ClipboardManager::class.java) ?: return
+            val clip = cm.primaryClip ?: return
+            if (clip.itemCount == 0) return
+            // passwords and other sensitive copies are never kept
+            val extras = clip.description?.extras
+            if (extras != null && (extras.getBoolean("android.content.extra.IS_SENSITIVE") ||
+                    (Build.VERSION.SDK_INT >= 33 && extras.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE)))) return
+            val t = clip.getItemAt(0).coerceToText(this)?.toString() ?: return
+            addClip(t)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun addClip(text: String) {
+        val t = text.trim().take(2000)
+        if (t.isEmpty() || clips.firstOrNull() == t) return
+        clips.remove(t)
+        clips.add(0, t)
+        while (clips.size > 10) clips.removeAt(clips.size - 1)
+        prefs().edit().putString("clips", clips.joinToString("\u001E")).apply()
+    }
+
     // ---------------------------------------------------------------- voice
 
     override fun onVoice() {
@@ -770,6 +895,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onDestroy() {
+        try { getSystemService(ClipboardManager::class.java)?.removePrimaryClipChangedListener(clipListener) } catch (_: Exception) {}
         recognizer?.destroy()
         loader.shutdownNow()
         worker.shutdownNow()

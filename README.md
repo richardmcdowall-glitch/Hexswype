@@ -7,15 +7,17 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 |---|---|---|
 | Letters | tap | letter |
 | Letters | quick flick up | capital letter |
-| Letters | hold | the small character on the key: numbers as on Typewise (e1 t2 y3 i4 r5 g6 u7 f8 h9 n0), ø on o, " on p, = on j, @ on v, : on b |
+| Letters | hold | numbers as on Typewise (e1 t2 y3 i4 r5 g6 u7 f8 h9 n0), ø on o, " on p, = on j, , on c, . on v, : on b |
+| @ key (left of the left space) | tap / hold | @ / : |
 | a / l / d / m | hold, then slide sideways, release | å æ / ( ) / + - / * / |
 | Letters | slide across 2+ keys | swipe-typed word |
-| Delete key | tap | delete one character (or the whole word you just swiped) |
-| Delete key | hold | repeat delete |
-| Delete key | drag left | mark words to delete, more the further you go; release to delete, slide back to cancel |
+| Delete key | tap | delete one letter (straight after an autocorrection: undo it) |
+| Delete key | press and drag left | delete letters live, faster the further you go; drag back right in the same stroke to put them back |
 | Delete key | drag up | restore the last deleted text |
 | Space | tap / double tap | space / ". " |
-| Space | drag left or right | move the cursor |
+| Left space | press and drag | highlight text; release opens the edit menu (also opens after a long hold) |
+| Right space | drag left or right | move the cursor |
+| Edit menu | 📋 ✂️ 📥 🗂️ 🔍 🔠 | copy, cut, paste, clipboard history (last 10), web search, change case (lower → Title → UPPER) |
 | Shift | tap / double tap | next letter capital / caps lock |
 | Suggestion bar | tap a word | swap the swiped word |
 | Suggestion bar, left end | 🎤 | voice typing (English UK or Norwegian, follows EN/NO) |
@@ -43,3 +45,5 @@ Every push to GitHub runs `.github/workflows/build.yml`. It builds the APK and a
 1. Download HexSwipe.apk on the phone and open it (allow installs from your browser when asked).
 2. Open the HexSwipe app → "Turn on HexSwipe" → enable it.
 3. "Choose keyboard" → HexSwipe.
+
+Clipboard history keeps the last 10 things copied while HexSwipe is your keyboard. Anything an app marks as sensitive (passwords) is skipped.
