@@ -11,7 +11,8 @@ enum class KType {
     DELETE,
     ENTER,
     SPLIT,       // two halves: tap top half = top, bottom half = bottom, hold = hold
-    MODE,        // top half = switch keyboard (globe), bottom half = 123
+    MODE,        // letters page: top half = emoji, bottom half = 123
+    MODE2,       // symbol pages: top half = other symbol page, bottom half = ABC
     ABC          // back to letters
 }
 
@@ -50,33 +51,31 @@ object HexLayout {
 
     /**
      * Letter page. Hold a key for the small character shown on it:
-     * numbers on q-p as on a normal keyboard, ø on o, å/æ on a, " on p, ( ) on l, + - on d, * / on m, = on j, @ on v.
+     * numbers as on Typewise (e1 t2 y3 i4 r5 g6 u7 f8 h9 n0), ø on o, å/æ on a, " on p, ( ) on l, + - on d, * / on m, = on j, @ on v.
      */
     fun letters(norwegian: Boolean = false): List<Key> {
         val k = mutableListOf<Key>()
-        // Numbers sit where a normal keyboard has them: q1 w2 e3 r4 t5 y6 u7 i8 o9 p0.
-        // o also has ø (first in Norwegian mode), p also has ".
-        val oHolds = if (norwegian) listOf("ø", "9") else listOf("9", "ø")
+        // Numbers as on Typewise: e1 t2 y3 i4 r5 g6 u7 f8 h9 n0.
         // Row 0: w e t y i o
-        k += letter("w", offX(0), 0, "2")
-        k += letter("e", offX(1), 0, "3")
-        k += letter("t", offX(2), 0, "5")
-        k += letter("y", offX(3), 0, "6")
-        k += letter("i", offX(4), 0, "8")
-        k += letter("o", offX(5), 0, oHolds[0], oHolds[1])
+        k += letter("w", offX(0), 0)
+        k += letter("e", offX(1), 0, "1")
+        k += letter("t", offX(2), 0, "2")
+        k += letter("y", offX(3), 0, "3")
+        k += letter("i", offX(4), 0, "4")
+        k += letter("o", offX(5), 0, "ø")
         // Row 1: q a r g u l p
-        k += letter("q", fullX(0), 1, "1")
+        k += letter("q", fullX(0), 1)
         k += letter("a", fullX(1), 1, "å", "æ")
-        k += letter("r", fullX(2), 1, "4")
-        k += letter("g", fullX(3), 1)
+        k += letter("r", fullX(2), 1, "5")
+        k += letter("g", fullX(3), 1, "6")
         k += letter("u", fullX(4), 1, "7")
         k += letter("l", fullX(5), 1, "(", ")")
-        k += letter("p", fullX(6), 1, "0", "\"")
+        k += letter("p", fullX(6), 1, "\"")
         // Row 2: [, .] [space] f h [space] [! ?]   + shift / delete in the edge gaps
         k += Key(KType.SPLIT, ".", offX(0), cy(2), hold = ":", top = ",", bottom = ".")
         k += Key(KType.SPACE, "", offX(1), cy(2))
-        k += letter("f", offX(2), 2)
-        k += letter("h", offX(3), 2)
+        k += letter("f", offX(2), 2, "8")
+        k += letter("h", offX(3), 2, "9")
         k += Key(KType.SPACE, "", offX(4), cy(2))
         k += Key(KType.SPLIT, "?", offX(5), cy(2), hold = "'", top = "!", bottom = "?")
         k += Key(KType.SHIFT, "⇧", 0.25f, cy(2), edge = true)
@@ -85,7 +84,7 @@ object HexLayout {
         k += letter("z", fullX(0), 3)
         k += letter("s", fullX(1), 3)
         k += letter("d", fullX(2), 3, "+", "-")
-        k += letter("n", fullX(3), 3)
+        k += letter("n", fullX(3), 3, "0")
         k += letter("m", fullX(4), 3, "*", "/")
         k += letter("j", fullX(5), 3, "=")
         k += letter("k", fullX(6), 3)
@@ -98,26 +97,68 @@ object HexLayout {
         return k
     }
 
-    /** 123 page, same grid. */
+    private fun ch(s: String, x: Float, row: Int, hold: String? = null) = Key(KType.CHAR, s, x, cy(row), hold = hold)
+
+    /** Two-half key: tap the top or bottom half, hold for [hold]. */
+    private fun split(top: String, bottom: String, x: Float, row: Int, hold: String? = null) =
+        Key(KType.SPLIT, bottom, x, cy(row), hold = hold, top = top, bottom = bottom)
+
+    /** Middle row shared by both symbol pages: punctuation, spaces, shift gap, delete. */
+    private fun symbolRow2(k: MutableList<Key>, a: Key, b: Key) {
+        k += Key(KType.SPLIT, ".", offX(0), cy(2), hold = ":", top = ",", bottom = ".")
+        k += Key(KType.SPACE, "", offX(1), cy(2))
+        k += a
+        k += b
+        k += Key(KType.SPACE, "", offX(4), cy(2))
+        k += Key(KType.SPLIT, "?", offX(5), cy(2), hold = "'", top = "!", bottom = "?")
+        k += Key(KType.SHIFT, "", 0.25f, cy(2), edge = true)   // inactive on symbol pages
+        k += Key(KType.DELETE, "⌫", 6.75f, cy(2), edge = true)
+    }
+
+    /** 123 page, as on Typewise. */
     fun symbols(): List<Key> {
         val k = mutableListOf<Key>()
-        fun ch(s: String, x: Float, row: Int, hold: String? = null) =
-            Key(KType.CHAR, s, x, cy(row), hold = hold)
-        listOf("1", "2", "3", "4", "5", "6").forEachIndexed { c, s -> k += ch(s, offX(c), 0) }
-        val r1 = listOf("7" to null, "8" to null, "9" to null, "0" to null, "-" to "_", "/" to "\\", ":" to ";")
-        r1.forEachIndexed { c, (s, h) -> k += ch(s, fullX(c), 1, h) }
-        k += ch("(", offX(0), 2, "[")
-        k += Key(KType.SPACE, "", offX(1), cy(2))
-        k += ch(")", offX(2), 2, "]")
-        k += ch("%", offX(3), 2, "\"")
-        k += Key(KType.SPACE, "", offX(4), cy(2))
-        k += ch("€", offX(5), 2, "$")
-        k += Key(KType.SHIFT, "", 0.25f, cy(2), edge = true)   // inactive on this page
-        k += Key(KType.DELETE, "⌫", 6.75f, cy(2), edge = true)
-        val r3 = listOf("@" to null, "#" to "~", "&" to "|", "*" to "^", "+" to "<", "=" to ">", "£" to "kr")
-        r3.forEachIndexed { c, (s, h) -> k += ch(s, fullX(c), 3, h) }
-        listOf("." to "'", "," to "\"", "?" to null, "!" to null).forEachIndexed { c, (s, h) -> k += ch(s, offX(c), 4, h) }
-        k += Key(KType.ABC, "ABC", offX(4), cy(4))
+        // Row 0: [~ ^] 1 2 3 4 [> <]
+        k += split("~", "^", offX(0), 0)
+        listOf("1", "2", "3", "4").forEachIndexed { c, s -> k += ch(s, offX(c + 1), 0) }
+        k += split(">", "<", offX(5), 0, "«")
+        // Row 1: [€ $] [= +] 5 6 7 [[ (] [] )]
+        k += split("€", "$", fullX(0), 1, "£")
+        k += split("=", "+", fullX(1), 1, "·")
+        listOf("5", "6", "7").forEachIndexed { c, s -> k += ch(s, fullX(c + 2), 1) }
+        k += split("[", "(", fullX(5), 1, "{")
+        k += split("]", ")", fullX(6), 1, "}")
+        // Row 2: punctuation, 8, 9
+        symbolRow2(k, ch("8", offX(2), 2), ch("9", offX(3), 2))
+        // Row 3: [° §] [— -] _ 0 [` *] [| /] [¡ ¿]
+        k += split("°", "§", fullX(0), 3)
+        k += split("—", "-", fullX(1), 3)
+        k += ch("_", fullX(2), 3)
+        k += ch("0", fullX(3), 3)
+        k += split("`", "*", fullX(4), 3)
+        k += split("|", "/", fullX(5), 3, "\\")
+        k += split("¡", "¿", fullX(6), 3)
+        // Row 4: & % @ # [¥?± / ABC] enter
+        listOf("&", "%", "@", "#").forEachIndexed { c, s -> k += ch(s, offX(c), 4) }
+        k += Key(KType.MODE2, "ABC", offX(4), cy(4), top = "¥?±", bottom = "ABC")
+        k += Key(KType.ENTER, "⏎", offX(5), cy(4))
+        return k
+    }
+
+    /** Second symbol page: maths and currency. */
+    fun symbols2(): List<Key> {
+        val k = mutableListOf<Key>()
+        // Row 0: maths
+        listOf("±", "×", "÷", "≈", "≠", "√").forEachIndexed { c, s -> k += ch(s, offX(c), 0) }
+        // Row 1: more maths
+        listOf("≤", "≥", "∞", "π", "²", "³", "‰").forEachIndexed { c, s -> k += ch(s, fullX(c), 1) }
+        // Row 2: punctuation, µ, …
+        symbolRow2(k, ch("µ", offX(2), 2), ch("…", offX(3), 2))
+        // Row 3: currency
+        listOf("£", "€", "$", "¥", "¢", "₹", "₿").forEachIndexed { c, s -> k += ch(s, fullX(c), 3) }
+        // Row 4: © ® ™ •  [123 / ABC] enter
+        listOf("©", "®", "™", "•").forEachIndexed { c, s -> k += ch(s, offX(c), 4) }
+        k += Key(KType.MODE2, "ABC", offX(4), cy(4), top = "123", bottom = "ABC")
         k += Key(KType.ENTER, "⏎", offX(5), cy(4))
         return k
     }

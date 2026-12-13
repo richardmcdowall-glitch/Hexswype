@@ -35,6 +35,7 @@ interface KeyboardActions {
     fun onEnter()
     fun onShift()
     fun onSymbols()
+    fun onMoreSymbols()
     fun onLetters()
     fun onEmojiPanel()
     fun onEmoji(emoji: String)
@@ -358,7 +359,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 else -> cKey
             }
             canvas.drawPath(hexPath, hexPaint)
-            if (k.type == KType.SPLIT || k.type == KType.MODE) {
+            if (k.type == KType.SPLIT || k.type == KType.MODE || k.type == KType.MODE2) {
                 canvas.save()
                 canvas.clipRect(cx - u, cy - u, cx + u, cy)
                 hexPaint.color = if (isPressed) cKeyPressed else cSplitTop
@@ -396,7 +397,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 canvas.drawText(k.label, cx, base, textPaint)
                 k.hold?.let { canvas.drawText(it, cx + 0.24f * u, cy - 0.2f * u, smallPaint) }
             }
-            KType.SPLIT, KType.MODE -> {
+            KType.SPLIT, KType.MODE, KType.MODE2 -> {
                 textPaint.textSize = 0.3f * u
                 canvas.drawText(k.top ?: "", cx, cy - 0.12f * u, textPaint)
                 canvas.drawText(k.bottom ?: "", cx, cy + 0.3f * u, textPaint)
@@ -603,6 +604,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             KType.CHAR -> actions.onText(k.label)
             KType.SPLIT -> actions.onText((if (downY < k.cy) k.top else k.bottom) ?: k.label)
             KType.MODE -> if (downY < k.cy) actions.onEmojiPanel() else actions.onSymbols()
+            KType.MODE2 -> if (downY < k.cy) actions.onMoreSymbols() else actions.onLetters()
             KType.ABC -> actions.onLetters()
             KType.SPACE -> actions.onSpace()
             KType.SHIFT -> if (k.label.isNotEmpty()) actions.onShift()

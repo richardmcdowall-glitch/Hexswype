@@ -25,6 +25,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     private lateinit var view: HexKeyboardView
     private var norwegian = false          // active language: ranks first, sets voice language and "i" -> "I"
     private var symbols = false
+    private var symbolPage2 = false
     private var emoji = false
     private var recentEmoji: List<String> = emptyList()
     private var shift = 0
@@ -206,7 +207,11 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
 
     private fun applyLayout() {
         if (!::view.isInitialized) return
-        view.keys = if (symbols) HexLayout.symbols() else HexLayout.letters(norwegian)
+        view.keys = when {
+            !symbols -> HexLayout.letters(norwegian)
+            symbolPage2 -> HexLayout.symbols2()
+            else -> HexLayout.symbols()
+        }
         view.emojiRecents = recentEmoji
         view.emojiMode = emoji
         view.languageLabel = if (norwegian) "NO" else "EN"
@@ -629,7 +634,13 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     override fun onSymbols() {
         commitComposing()
         symbols = true
+        symbolPage2 = false
         emoji = false
+        applyLayout()
+    }
+
+    override fun onMoreSymbols() {
+        symbolPage2 = !symbolPage2
         applyLayout()
     }
 

@@ -7,8 +7,8 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 |---|---|---|
 | Letters | tap | letter |
 | Letters | quick flick up | capital letter |
-| Letters | hold | the small character on the key: numbers as on a normal keyboard (q1 w2 e3 r4 t5 y6 u7 i8 o9 p0), = on j, @ on v, : on b |
-| a / o / p / l / d / m | hold, then slide sideways, release | å æ / 9 ø (ø first in Norwegian) / 0 " / ( ) / + - / * / |
+| Letters | hold | the small character on the key: numbers as on Typewise (e1 t2 y3 i4 r5 g6 u7 f8 h9 n0), ø on o, " on p, = on j, @ on v, : on b |
+| a / l / d / m | hold, then slide sideways, release | å æ / ( ) / + - / * / |
 | Letters | slide across 2+ keys | swipe-typed word |
 | Delete key | tap | delete one character (or the whole word you just swiped) |
 | Delete key | hold | repeat delete |
@@ -20,7 +20,7 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | Suggestion bar | tap a word | swap the swiped word |
 | Suggestion bar, left end | 🎤 | voice typing (English UK or Norwegian, follows EN/NO) |
 | Suggestion bar, right end | EN / NO | which language ranks first (both are always active) |
-| Bottom split key | top / bottom half | emoji panel / 123 page |
+| Bottom split key | top / bottom half | emoji panel / 123 page (Typewise layout; its ¥?± key opens maths and currency signs) |
 
 Swiping passes over o for ø and a for å/æ; the suggestion bar offers the other spelling (for / før).
 
