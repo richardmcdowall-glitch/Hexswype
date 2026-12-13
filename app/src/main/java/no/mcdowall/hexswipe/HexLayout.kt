@@ -51,7 +51,7 @@ object HexLayout {
 
     /**
      * Letter page. Hold a key for the small character shown on it:
-     * numbers as on Typewise (e1 t2 y3 i4 r5 g6 u7 f8 h9 n0), ø on o, å/æ on a, " on p, ( ) on l, + - on d, * / on m, = on j, , on c, . on v.
+     * numbers as on Typewise (e1 t2 y3 i4 r5 g6 u7 f8 h9 n0), ø on o, å/æ on a, " on p, ( ) on l, + - on d, * / on m, = on j, ? on c, ! on v.
      */
     fun letters(norwegian: Boolean = false): List<Key> {
         val k = mutableListOf<Key>()
@@ -89,10 +89,10 @@ object HexLayout {
         k += letter("j", fullX(5), 3, "=")
         k += letter("k", fullX(6), 3)
         // Row 4: x c v b [.] [enter]
-        // comma on c, full stop on v
+        // ? on c, ! on v
         k += letter("x", offX(0), 4)
-        k += letter("c", offX(1), 4, ",")
-        k += letter("v", offX(2), 4, ".")
+        k += letter("c", offX(1), 4, "?")
+        k += letter("v", offX(2), 4, "!")
         k += letter("b", offX(3), 4, ":")
         k += fullStop()
         k += Key(KType.ENTER, "⏎", offX(5), cy(4))
