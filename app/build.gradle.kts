@@ -13,6 +13,8 @@ android {
         targetSdk = 34
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "0.5." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        // modern phones only (64-bit ARM): keeps the handwriting library small
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     // Fixed key committed to the repo so each new build installs over the old one.
