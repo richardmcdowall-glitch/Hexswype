@@ -42,3 +42,8 @@ android {
         jvmTarget = "17"
     }
 }
+
+dependencies {
+    // on-device handwriting recognition (hold Enter)
+    implementation("com.google.mlkit:digital-ink-recognition:18.1.0")
+}

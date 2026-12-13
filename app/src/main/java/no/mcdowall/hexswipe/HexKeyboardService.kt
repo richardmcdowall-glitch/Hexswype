@@ -74,11 +74,13 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     private var dragBuffer: String? = null                // text before the cursor when the drag began
     private var dragDeleted = 0
     private var selAnchor = -1
-    private var selAfter = 0
 
     // clipboard history (last 10, skips anything marked sensitive)
     private val clips = ArrayList<String>()
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { captureClip() }
+
+    // handwriting pad (hold Enter)
+    private val hw = Handwriting()
 
     // voice typing
     private var recognizer: SpeechRecognizer? = null
@@ -207,7 +209,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         super.onFinishInputView(finishingInput)
         stopVoice()
         commitComposing()
-        if (::view.isInitialized) view.menuPage = 0
+        if (::view.isInitialized) { view.menuPage = 0; view.handwriting = false }
         if (unsaved > 0) saveLearning()
     }
 
@@ -684,6 +686,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         loadData()
         applyLayout()
         refreshTyping()
+        if (view.handwriting) onHandwriting()
     }
 
     // ---------------------------------------------------------------- selection + edit menu
@@ -697,18 +700,35 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         return minOf(a, b) to maxOf(a, b)
     }
 
-    /** Left space drag: select [count] letters left of where the drag began (negative = right). */
-    override fun onSelect(count: Int) {
+    private var selBefore = ""
+    private var selAfterText = ""
+
+    /** Left space drag: select [words] whole words left of where the drag began (negative = right). */
+    override fun onSelect(words: Int) {
         val ic = currentInputConnection ?: return
         if (selAnchor < 0) {
             commitComposing()
             lastCorrection = null
             spaceJustTyped = false
-            selAnchor = selection()?.first ?: (ic.getTextBeforeCursor(100000, 0)?.length ?: return)
-            selAfter = ic.getTextAfterCursor(2000, 0)?.length ?: 0
+            selBefore = ic.getTextBeforeCursor(5000, 0)?.toString() ?: ""
+            selAfterText = ic.getTextAfterCursor(5000, 0)?.toString() ?: ""
+            selAnchor = selection()?.first ?: selBefore.length
         }
-        if (count >= 0) ic.setSelection(maxOf(0, selAnchor - count), selAnchor)
-        else ic.setSelection(selAnchor, selAnchor + minOf(-count, selAfter))
+        if (words >= 0) {
+            var i = selBefore.length
+            repeat(words) {
+                while (i > 0 && selBefore[i - 1].isWhitespace()) i--
+                while (i > 0 && !selBefore[i - 1].isWhitespace()) i--
+            }
+            ic.setSelection(selAnchor - (selBefore.length - i), selAnchor)
+        } else {
+            var i = 0
+            repeat(-words) {
+                while (i < selAfterText.length && selAfterText[i].isWhitespace()) i++
+                while (i < selAfterText.length && !selAfterText[i].isWhitespace()) i++
+            }
+            ic.setSelection(selAnchor, selAnchor + i)
+        }
     }
 
     override fun onSelectEnd() {
@@ -780,6 +800,73 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         ic.commitText(next, 1)
         ic.setSelection(start, start + next.length)
         ic.endBatchEdit()
+    }
+
+    // ---------------------------------------------------------------- handwriting
+
+    override fun onHandwriting() {
+        commitComposing()
+        lastCorrection = null
+        spaceJustTyped = false
+        view.handwritingHint = if (norwegian) "Skriv her" else "Write here"
+        view.handwriting = true
+        hw.prepare(norwegian) { msg -> main.post { if (::view.isInitialized) view.barMessage = msg } }
+    }
+
+    override fun onInk(strokes: List<FloatArray>, width: Float, height: Float) {
+        if (!hw.ready) { flash("Handwriting is still getting ready…"); view.clearInk(); return }
+        val before = currentInputConnection?.getTextBeforeCursor(20, 0)?.toString() ?: ""
+        hw.recognize(strokes, before, width, height) { cands ->
+            main.post {
+                view.clearInk()
+                if (cands.isEmpty()) flash(if (norwegian) "Klarte ikke å lese det" else "Couldn't read that")
+                else insertHandwritten(cands)
+            }
+        }
+    }
+
+    /** Like a swiped word: shown as composing text, alternatives in the bar, space added for you. */
+    private fun insertHandwritten(cands: List<String>) {
+        val ic = currentInputConnection ?: return
+        val hadComposing = composing != null
+        ic.beginBatchEdit()
+        commitComposing()
+        val before = ic.getTextBeforeCursor(1, 0)
+        addedSpace = false
+        val first = cands[0]
+        if (first.isNotEmpty() && first[0].isLetterOrDigit() &&
+            (hadComposing || (!before.isNullOrEmpty() && !before[0].isWhitespace() && before[0] !in "([{\"/-"))) {
+            ic.commitText(" ", 1)
+            addedSpace = true
+        }
+        options = cands.take(4)
+        composing = first
+        ic.setComposingText(first, 1)
+        ic.endBatchEdit()
+        view.candidates = options
+        view.highlightFirst = false
+    }
+
+    override fun onHandwritingKey(id: String) {
+        val ic = currentInputConnection ?: return
+        when (id) {
+            "abc" -> { commitComposing(); view.handwriting = false; view.barMessage = null; updateAutoCaps(); refreshTyping() }
+            "space" -> onSpace()
+            "del" -> {
+                val c = composing
+                if (c != null) {
+                    // remove the whole last handwritten word (and the space added before it)
+                    ic.setComposingText("", 1)
+                    ic.finishComposingText()
+                    composing = null
+                    options = emptyList()
+                    view.candidates = options
+                    if (addedSpace && ic.getTextBeforeCursor(1, 0)?.toString() == " ") ic.deleteSurroundingText(1, 0)
+                    addedSpace = false
+                } else onDeleteTap()
+            }
+            "enter" -> onEnter()
+        }
     }
 
     // ---------------------------------------------------------------- clipboard history
@@ -897,6 +984,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     override fun onDestroy() {
         try { getSystemService(ClipboardManager::class.java)?.removePrimaryClipChangedListener(clipListener) } catch (_: Exception) {}
         recognizer?.destroy()
+        hw.close()
         loader.shutdownNow()
         worker.shutdownNow()
         super.onDestroy()

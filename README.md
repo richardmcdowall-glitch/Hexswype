@@ -16,8 +16,9 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | Delete key | press and drag left | delete letters live, faster the further you go; drag back right in the same stroke to put them back |
 | Delete key | drag up | restore the last deleted text |
 | Space | tap / double tap | space / ". " |
-| Left space | press and drag | highlight text; release opens the edit menu (also opens after a long hold) |
+| Left space | press and drag | highlight word by word; hold at the screen edge to keep extending (speeds up); release opens the edit menu (a long hold also opens it) |
 | Right space | drag left or right | move the cursor |
+| Enter | hold | handwriting pad (Google ML Kit, on-device; language model downloads once per language) |
 | Edit menu | 📋 ✂️ 📥 🗂️ 🔍 🔠 | copy, cut, paste, clipboard history (last 10), web search, change case (lower → Title → UPPER) |
 | Shift | tap / double tap | next letter capital / caps lock |
 | Suggestion bar | tap a word | swap the swiped word |
