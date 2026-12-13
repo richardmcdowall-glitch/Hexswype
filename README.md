@@ -7,9 +7,10 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 |---|---|---|
 | Letters | tap | letter |
 | Letters | quick flick up | capital letter |
-| Letters | hold | numbers as on Typewise (e1 t2 y3 i4 r5 g6 u7 f8 h9 n0), ø on o, " on p, = on j, , on c, . on v, : on b |
+| Letters | hold | numbers as on Typewise (e1 t2 y3 i4 r5 g6 u7 f8 h9 n0), ø on o, = on j, , on c, . on v, : on b |
 | @ key (left of the left space) | tap / hold | @ / : |
-| a / l / d / m | hold, then slide sideways, release | å æ / ( ) / + - / * / |
+| a / p / l / d / m | hold, then slide sideways, release | å æ / " ' / ( ) / + - / * / |
+| Full stop key (left of Enter, every page) | tap / hold and slide | . / , ? ! |
 | Letters | slide across 2+ keys | swipe-typed word |
 | Delete key | tap | delete one letter (straight after an autocorrection: undo it) |
 | Delete key | press and drag left | delete letters live, faster the further you go; drag back right in the same stroke to put them back |
@@ -22,7 +23,7 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | Suggestion bar | tap a word | swap the swiped word |
 | Suggestion bar, left end | 🎤 | voice typing (English UK or Norwegian, follows EN/NO) |
 | Suggestion bar, right end | EN / NO | which language ranks first (both are always active) |
-| Bottom split key | top / bottom half | emoji panel / 123 page (Typewise layout; its ¥?± key opens maths and currency signs) |
+| Split key right of the right space | top / bottom half | emoji panel / 123 page (Typewise layout; on the symbol pages this key switches ¥?± page / ABC) |
 
 Swiping passes over o for ø and a for å/æ; the suggestion bar offers the other spelling (for / før).
 

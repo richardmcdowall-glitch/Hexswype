@@ -465,7 +465,18 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             }
             KType.CHAR -> {
                 canvas.drawText(k.label, cx, base, textPaint)
-                k.hold?.let { canvas.drawText(it, cx + 0.24f * u, cy - 0.2f * u, smallPaint) }
+                k.hold?.let {
+                    val hint = it + k.alts.joinToString("")
+                    if (hint.length <= 2) {
+                        canvas.drawText(hint, cx + 0.24f * u, cy - 0.2f * u, smallPaint)
+                    } else {
+                        // several hold options: small row across the top of the key
+                        val size = smallPaint.textSize
+                        smallPaint.textSize = 0.16f * u
+                        canvas.drawText(hint.toCharArray().joinToString(" "), cx, cy - 0.2f * u, smallPaint)
+                        smallPaint.textSize = size
+                    }
+                }
             }
             KType.SPLIT, KType.MODE, KType.MODE2 -> {
                 textPaint.textSize = 0.3f * u
