@@ -348,6 +348,17 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     private fun refreshTyping() {
         if (!::view.isInitialized || composing != null || listening) return
         val gen = ++generation
+        // "=sum" before the cursor: show the answer (tap to put it in)
+        if (!emoji) {
+            val textBefore = currentInputConnection?.getTextBeforeCursor(64, 0)?.toString()
+            val calc = textBefore?.let { Calculator.find(it) }
+            if (calc != null) {
+                val (token, result) = calc
+                val expr = token.removePrefix("=").trim()
+                showTyping(token, listOf(result, "$expr = $result"), listOf("= $result", "$expr = $result"), true)
+                return
+            }
+        }
         val d = data
         if (d == null || !fieldAllowsCorrection || emoji) { showTyping(null, emptyList(), emptyList(), false); return }
         val wb = wordBeforeCursor()

@@ -368,33 +368,50 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private fun emojiList(): List<String> =
         if (emojiPage < 0) emojiRecents else EmojiData.pages[emojiPage].second
 
+    // emoji panel insets: a calm frame around the grid and the tab bar
+    private val emMargin get() = 0.22f * u
+    private val emRowH get() = 0.78f * u
+
+    private fun emojiGridRect(): RectF {
+        val bottom = barH + HexLayout.HEIGHT * u - emRowH - 0.12f * u
+        return RectF(emMargin, barH + 0.1f * u, width - emMargin, bottom)
+    }
+
+    private fun emojiBarRect(): RectF {
+        val bottom = barH + HexLayout.HEIGHT * u
+        return RectF(emMargin, bottom - emRowH, width - emMargin, bottom - 0.04f * u)
+    }
+
     /** All touch targets of the emoji panel, in pixels. */
     private fun emojiTargets(): List<EmojiTarget> {
         val out = ArrayList<EmojiTarget>()
-        val panelH = HexLayout.HEIGHT * u
-        val rowH = 0.8f * u
-        val gridH = panelH - rowH
-        val cellW = width / 8f
-        val cellH = gridH / 5f
+        val grid = emojiGridRect()
+        val pad = 0.1f * u
+        val cellW = (grid.width() - 2 * pad) / 8f
+        val cellH = (grid.height() - 2 * pad) / 5f
         emojiList().take(40).forEachIndexed { i, e ->
-            val l = (i % 8) * cellW
-            val t = barH + (i / 8) * cellH
+            val l = grid.left + pad + (i % 8) * cellW
+            val t = grid.top + pad + (i / 8) * cellH
             out += EmojiTarget(EM_EMOJI, e, rect = RectF(l, t, l + cellW, t + cellH))
         }
-        val top = barH + gridH
-        val sideW = width * 0.14f
-        out += EmojiTarget(EM_ABC, rect = RectF(0f, top, sideW, top + rowH))
-        out += EmojiTarget(EM_DEL, rect = RectF(width - sideW, top, width.toFloat(), top + rowH))
+        val bar = emojiBarRect()
+        val sideW = bar.width() * 0.15f
+        out += EmojiTarget(EM_ABC, rect = RectF(bar.left, bar.top, bar.left + sideW, bar.bottom))
+        out += EmojiTarget(EM_DEL, rect = RectF(bar.right - sideW, bar.top, bar.right, bar.bottom))
         val tabs = listOf("🕘") + EmojiData.pages.map { it.first }
-        val tabW = (width - 2 * sideW) / tabs.size
+        val tabW = (bar.width() - 2 * sideW) / tabs.size
         tabs.forEachIndexed { i, icon ->
-            val l = sideW + i * tabW
-            out += EmojiTarget(EM_TAB, icon, page = i - 1, rect = RectF(l, top, l + tabW, top + rowH))
+            val l = bar.left + sideW + i * tabW
+            out += EmojiTarget(EM_TAB, icon, page = i - 1, rect = RectF(l, bar.top, l + tabW, bar.bottom))
         }
         return out
     }
 
     private fun drawEmoji(canvas: Canvas) {
+        // soft panels behind the grid and the tab bar
+        keyPaint.color = Color.rgb(26, 26, 29)
+        canvas.drawRoundRect(emojiGridRect(), 0.25f * u, 0.25f * u, keyPaint)
+        canvas.drawRoundRect(emojiBarRect(), 0.3f * u, 0.3f * u, keyPaint)
         val targets = emojiTargets()
         val pressedT = emojiTarget
         val size = textPaint.textSize
@@ -403,22 +420,25 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             val pressedHere = pressedT != null && pressedT.rect == r
             when (t.kind) {
                 EM_EMOJI -> {
-                    if (pressedHere) { keyPaint.color = cKeyPressed; canvas.drawRoundRect(r, 0.1f * u, 0.1f * u, keyPaint) }
-                    textPaint.textSize = 0.5f * u
+                    if (pressedHere) {
+                        keyPaint.color = cKeyPressed
+                        canvas.drawRoundRect(RectF(r.left + 4, r.top + 4, r.right - 4, r.bottom - 4), 0.14f * u, 0.14f * u, keyPaint)
+                    }
+                    textPaint.textSize = 0.42f * u
                     canvas.drawText(t.value, r.centerX(), r.centerY() - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
                 }
                 EM_TAB -> {
                     if (t.page == emojiPage || pressedHere) {
-                        keyPaint.color = if (pressedHere) cKeyPressed else cKey
-                        canvas.drawRoundRect(RectF(r.left + 3, r.top + 6, r.right - 3, r.bottom - 6), 0.12f * u, 0.12f * u, keyPaint)
+                        keyPaint.color = if (pressedHere) cKeyPressed else Color.rgb(62, 62, 68)
+                        canvas.drawRoundRect(RectF(r.left + 4, r.top + 8, r.right - 4, r.bottom - 8), 0.2f * u, 0.2f * u, keyPaint)
                     }
-                    textPaint.textSize = 0.34f * u
+                    textPaint.textSize = 0.3f * u
                     canvas.drawText(t.value, r.centerX(), r.centerY() - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
                 }
                 else -> {
                     keyPaint.color = if (pressedHere) cKeyPressed else cKey
-                    canvas.drawRoundRect(RectF(r.left + 6, r.top + 6, r.right - 6, r.bottom - 6), 0.15f * u, 0.15f * u, keyPaint)
-                    textPaint.textSize = 0.32f * u
+                    canvas.drawRoundRect(RectF(r.left + 6, r.top + 8, r.right - 6, r.bottom - 8), 0.2f * u, 0.2f * u, keyPaint)
+                    textPaint.textSize = 0.28f * u
                     val label = if (t.kind == EM_ABC) "ABC" else "⌫"
                     canvas.drawText(label, r.centerX(), r.centerY() - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
                 }
