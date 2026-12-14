@@ -108,7 +108,7 @@
       <tr><td>Capitals</td><td>flick up on a letter · shift once / twice for caps lock</td></tr>
       <tr><td>Delete</td><td>tap = one letter · drag left = wipe, back right = undo · drag up = restore</td></tr>
       <tr><td>🖍️ space</td><td>drag = highlight words (hold at the edge to go on) · release = edit menu</td></tr>
-      <tr><td>↔ space</td><td>drag = move cursor · double-tap space = ". "</td></tr>
+      <tr><td>↔ space</td><td>drag = move cursor (hold at the edge to keep going) · double-tap space = ". "</td></tr>
       <tr><td>Bar</td><td>🎤 voice · EN/NO language · blue word = autocorrect (delete undoes)</td></tr>
       <tr><td>Calculator</td><td>=125*12 → tap the answer</td></tr>
       <tr><td>123 key</td><td>tap: numbers &amp; symbols (¥?± for maths &amp; currency) · hold: emoji</td></tr>
@@ -298,7 +298,7 @@ const LESSONS = [
       await c.move('lspace', { x: 8, y: KEYS.lspace.y }, 800); await c.wait(500); c.trail(false); c.press('lspace', false); c.lift();
       c.bar('📋  ✂️  📥  🗂️  🔍  🔠'); await c.wait(1200); } },
   { id: 'cursor', icon: '↔️', title: 'Move the cursor',
-    how: 'Drag along the ↔ space bar to move the cursor left or right, letter by letter.',
+    how: 'Drag along the ↔ space bar to move the cursor letter by letter. Hold at the screen edge to keep it moving (it speeds up).',
     goal: 'Turn it into <em>Hello big world</em>', prefill: 'Hello world', check: v => /hello big world/i.test(v),
     demo: async c => { c.put('rspace'); c.press('rspace'); await c.wait(200); c.bar('◀ cursor');
       await c.move('rspace', { x: KEYS.rspace.x - 1.6 * S, y: KEYS.rspace.y }, 900);

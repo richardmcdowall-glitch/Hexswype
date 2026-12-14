@@ -17,7 +17,7 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | Delete key | drag up | restore the last deleted text |
 | Space | tap / double tap | space / ". " |
 | Left space (yellow 🖍️) | press and drag | highlight word by word; hold at the screen edge to keep extending (speeds up); release opens the edit menu (a long hold also opens it) |
-| Right space (↔) | drag left or right | move the cursor |
+| Right space (↔) | drag left or right | move the cursor; hold at the screen edge to keep it moving (speeds up) |
 | Enter | hold | handwriting pad (Google ML Kit, on-device; language model downloads once per language) |
 | Calculator | type =sum, e.g. =125*12 or =1500*1,25 | answer in the bar; tap it to replace the sum, or the second option to keep "sum = answer". Works with + - * / × ÷ ^ % and brackets |
 | Edit menu | 📋 ✂️ 📥 🗂️ 🔍 🔠 | copy, cut, paste, clipboard history (last 10), web search, change case (lower → Title → UPPER) |

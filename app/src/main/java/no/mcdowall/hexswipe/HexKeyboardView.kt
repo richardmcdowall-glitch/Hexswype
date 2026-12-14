@@ -161,6 +161,20 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private var selExtra = 0           // words added by holding at the screen edge
     private var edgeTicks = 0
     private var lastSelX = 0f
+    private var cursorTicks = 0        // edge-hold repeats for the cursor key
+    private val edgeCursor = object : Runnable {
+        override fun run() {
+            if (mode != Mode.SPACE_DRAG) return
+            val step = when {
+                lastSelX < 0.45f -> -1
+                lastSelX > HexLayout.WIDTH - 0.45f -> 1
+                else -> { cursorTicks = 0; return }
+            }
+            actions.onCursor(step)
+            cursorTicks++
+            uiHandler.postDelayed(this, maxOf(35L, 200L - cursorTicks * 15L))   // speeds up while held
+        }
+    }
     private val edgeSelect = object : Runnable {
         override fun run() {
             if (mode != Mode.SELECT_DRAG) return
@@ -755,6 +769,11 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                     if (mode == Mode.SPACE_DRAG) {
                         val target = (dx / 0.32f).toInt()
                         if (target != cursorSteps) { actions.onCursor(target - cursorSteps); cursorSteps = target }
+                        // hold at the left or right edge to keep the cursor moving
+                        lastSelX = x
+                        val atEdge = x < 0.45f || x > HexLayout.WIDTH - 0.45f
+                        if (atEdge && cursorTicks == 0) { cursorTicks = 1; uiHandler.postDelayed(edgeCursor, 300) }
+                        if (!atEdge) { uiHandler.removeCallbacks(edgeCursor); cursorTicks = 0 }
                     }
                 }
             }
@@ -910,6 +929,8 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         selExtra = 0
         edgeTicks = 0
         uiHandler.removeCallbacks(edgeSelect)
+        uiHandler.removeCallbacks(edgeCursor)
+        cursorTicks = 0
         menuArmed = false
         panelTarget = null
         restoreArmed = false
