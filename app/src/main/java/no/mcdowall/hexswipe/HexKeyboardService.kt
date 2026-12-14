@@ -180,8 +180,11 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        symbols = false
-        emoji = false
+        // a restart of the same text box (some apps do this after a space) keeps the page you're on
+        if (!restarting) {
+            symbols = false
+            emoji = false
+        }
         composing = null
         options = emptyList()
         lastCorrection = null

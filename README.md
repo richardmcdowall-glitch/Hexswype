@@ -25,7 +25,7 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | Suggestion bar | tap a word | swap the swiped word |
 | Suggestion bar, left end | 🎤 | voice typing (English UK or Norwegian, follows EN/NO) |
 | Suggestion bar, right end | EN / NO | which language ranks first (both are always active) |
-| Split key right of the right space | top / bottom half | emoji panel / 123 page (Typewise layout; on the symbol pages this key switches ¥?± page / ABC) |
+| 123 key (right of the right space) | tap / hold | 123 page / emoji (on the symbol pages this spot switches ¥?± page / ABC) |
 
 Swiping passes over o for ø and a for å/æ; the suggestion bar offers the other spelling (for / før).
 

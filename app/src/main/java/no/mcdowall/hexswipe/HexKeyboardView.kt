@@ -542,7 +542,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 else -> cKey
             }
             canvas.drawPath(hexPath, hexPaint)
-            if (k.type == KType.SPLIT || k.type == KType.MODE || k.type == KType.MODE2) {
+            if (k.type == KType.SPLIT || k.type == KType.MODE2) {
                 canvas.save()
                 canvas.clipRect(cx - u, cy - u, cx + u, cy)
                 hexPaint.color = if (isPressed) cKeyPressed else cSplitTop
@@ -591,7 +591,14 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                     }
                 }
             }
-            KType.SPLIT, KType.MODE, KType.MODE2 -> {
+            KType.MODE -> {
+                // "123", with the emoji you get by holding shown small in the corner
+                textPaint.textSize = 0.32f * u
+                canvas.drawText("123", cx, cy - (textPaint.descent() + textPaint.ascent()) / 2 + 0.04f * u, textPaint)
+                textPaint.textSize = letterSize
+                canvas.drawText("😊", cx + 0.22f * u, cy - 0.22f * u, smallPaint)
+            }
+            KType.SPLIT, KType.MODE2 -> {
                 textPaint.textSize = 0.3f * u
                 canvas.drawText(k.top ?: "", cx, cy - 0.12f * u, textPaint)
                 canvas.drawText(k.bottom ?: "", cx, cy + 0.3f * u, textPaint)
@@ -697,7 +704,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         mode = if (k.type == KType.DELETE) Mode.DELETE else Mode.KEY
         if (k.type == KType.SPACE && isLeftSpace(k)) uiHandler.postDelayed(spaceHold, 450)
         if (k.type == KType.ENTER) uiHandler.postDelayed(enterHold, 450)
-        if (k.type == KType.LETTER || k.type == KType.CHAR || k.type == KType.SPLIT) {
+        if (k.type == KType.LETTER || k.type == KType.CHAR || k.type == KType.SPLIT || k.type == KType.MODE) {
             uiHandler.postDelayed(longPress, 380)
         }
         invalidate()
@@ -811,6 +818,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         if (mode != Mode.KEY) return
         val h = k.hold ?: return
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        if (k.type == KType.MODE) { actions.onEmojiPanel(); mode = Mode.DONE; return }
         if (k.alts.isEmpty()) {
             actions.onText(h)
             mode = Mode.DONE
@@ -866,7 +874,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             }
             KType.CHAR -> actions.onText(k.label)
             KType.SPLIT -> actions.onText((if (downY < k.cy) k.top else k.bottom) ?: k.label)
-            KType.MODE -> if (downY < k.cy) actions.onEmojiPanel() else actions.onSymbols()
+            KType.MODE -> actions.onSymbols()
             KType.MODE2 -> if (downY < k.cy) actions.onMoreSymbols() else actions.onLetters()
             KType.ABC -> actions.onLetters()
             KType.SPACE -> actions.onSpace()

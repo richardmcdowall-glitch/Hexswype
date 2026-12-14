@@ -111,7 +111,7 @@
       <tr><td>↔ space</td><td>drag = move cursor · double-tap space = ". "</td></tr>
       <tr><td>Bar</td><td>🎤 voice · EN/NO language · blue word = autocorrect (delete undoes)</td></tr>
       <tr><td>Calculator</td><td>=125*12 → tap the answer</td></tr>
-      <tr><td>😊/123 key</td><td>top: emoji · bottom: symbols (¥?± for maths &amp; currency)</td></tr>
+      <tr><td>123 key</td><td>tap: numbers &amp; symbols (¥?± for maths &amp; currency) · hold: emoji</td></tr>
       <tr><td>Hold Enter</td><td>handwriting pad</td></tr>
     </table>
   </details>
@@ -129,7 +129,7 @@ function key(name, label, x, y, opts = {}) { KEYS[name] = Object.assign({ name, 
 [['q',''],['a','åæ'],['r','5'],['g','6'],['u','7'],['l','()'],['p','"\'']].forEach(([k,h],c) => key(k,k,full(c),cy(1),{hint:h}));
 key('@','@',off(0),cy(2),{hint:':'}); key('lspace','🖍️',off(1),cy(2),{cls:'hl'});
 key('f','f',off(2),cy(2),{hint:'8'}); key('h','h',off(3),cy(2),{hint:'9'});
-key('rspace','↔',off(4),cy(2),{cls:'sp'}); key('mode','😊',off(5),cy(2),{hint:'123'});
+key('rspace','↔',off(4),cy(2),{cls:'sp'}); key('mode','123',off(5),cy(2),{hint:'😊'});
 [['z',''],['s',''],['d','+−'],['n','0'],['m','*/'],['j','='],['k','']].forEach(([k,h],c) => key(k,k,full(c),cy(3),{hint:h}));
 [['x',''],['c','!'],['v',','],['b',':']].forEach(([k,h],c) => key(k,k,off(c),cy(4),{hint:h}));
 key('?','?',off(4),cy(4),{hint:'!'}); key('enter','⏎',off(5),cy(4),{cls:'en'});
@@ -311,9 +311,9 @@ const LESSONS = [
       await choose(c, 'm', ['*', '/'], 0); for (const [k, n] of [['e', '1'], ['t', '2']]) await holdKey(c, k, n);
       c.bar('= 1500', true); await c.wait(600); } },
   { id: 'emoji', icon: '😊', title: 'Emoji',
-    how: 'Tap the top half of the <kbd>😊/123</kbd> key. Your recent emoji come first; tabs along the bottom change page.',
+    how: 'Hold the <kbd>123</kbd> key (tap it for numbers and symbols). Your recent emoji come first; tabs along the bottom change page.',
     goal: 'Add any emoji', check: v => emojiRe.test(v),
-    demo: async c => { c.put({ x: KEYS.mode.x, y: KEYS.mode.y - 8 }); c.press('mode'); await c.wait(300); c.press('mode', false); c.lift();
+    demo: async c => { await holdKey(c, 'mode', '😊');
       c.bar('😀 😂 🥰 👍 🎉 ❤️'); await c.wait(900); } },
   { id: 'voice', icon: '🎤', title: 'Voice typing',
     how: 'Tap 🎤 at the left of the bar and speak; tap again to stop. EN / NO picks the language.',

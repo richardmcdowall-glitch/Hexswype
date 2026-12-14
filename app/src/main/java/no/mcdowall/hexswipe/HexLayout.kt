@@ -11,7 +11,7 @@ enum class KType {
     DELETE,
     ENTER,
     SPLIT,       // two halves: tap top half = top, bottom half = bottom, hold = hold
-    MODE,        // letters page: top half = emoji, bottom half = 123
+    MODE,        // letters page: tap = 123 page, hold = emoji
     MODE2,       // symbol pages: top half = other symbol page, bottom half = ABC
     ABC          // back to letters
 }
@@ -77,7 +77,7 @@ object HexLayout {
         k += letter("f", offX(2), 2, "8")
         k += letter("h", offX(3), 2, "9")
         k += Key(KType.SPACE, "", offX(4), cy(2))
-        k += Key(KType.MODE, "123", offX(5), cy(2), top = "😊", bottom = "123")
+        k += Key(KType.MODE, "123", offX(5), cy(2), hold = "😊")   // tap: 123 page, hold: emoji
         k += Key(KType.SHIFT, "⇧", 0.25f, cy(2), edge = true)
         k += Key(KType.DELETE, "⌫", 6.75f, cy(2), edge = true)
         // Row 3: z s d n m j k
