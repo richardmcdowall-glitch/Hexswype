@@ -51,4 +51,6 @@ Every push to GitHub runs `.github/workflows/build.yml`. It builds the APK and a
 
 The HexSwipe app has an interactive guide (assets/guide.html): 13 animated lessons with "try it" boxes and progress.
 
+The long-press delay (150–600 ms, default 250) is set with a slider in the HexSwipe app.
+
 Clipboard history keeps the last 10 things copied while HexSwipe is your keyboard. Anything an app marks as sensitive (passwords) is skipped.

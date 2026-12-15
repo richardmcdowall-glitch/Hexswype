@@ -78,6 +78,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     var menuPage = 0                               // 0 none, 1 edit menu, 2 clipboard history
         set(v) { field = v; invalidate() }
     var clips: List<String> = emptyList()
+    var holdMs = 250L                              // long-press delay (set in the app; space/Enter +100 ms)
     var handwriting = false                        // writing pad instead of keys
         set(v) { field = v; clearInk() }
     var handwritingHint = "Write here"
@@ -716,10 +717,10 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         path += downX; path += downY
         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         mode = if (k.type == KType.DELETE) Mode.DELETE else Mode.KEY
-        if (k.type == KType.SPACE && isLeftSpace(k)) uiHandler.postDelayed(spaceHold, 350)
-        if (k.type == KType.ENTER) uiHandler.postDelayed(enterHold, 350)
+        if (k.type == KType.SPACE && isLeftSpace(k)) uiHandler.postDelayed(spaceHold, holdMs + 100L)
+        if (k.type == KType.ENTER) uiHandler.postDelayed(enterHold, holdMs + 100L)
         if (k.type == KType.LETTER || k.type == KType.CHAR || k.type == KType.SPLIT || k.type == KType.MODE) {
-            uiHandler.postDelayed(longPress, 250)
+            uiHandler.postDelayed(longPress, holdMs)
         }
         invalidate()
     }

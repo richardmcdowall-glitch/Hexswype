@@ -15,6 +15,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 
@@ -74,6 +75,33 @@ class SetupActivity : Activity() {
             setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("autocorrect", on).apply() }
             setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt())
         })
+        // long-press delay: 150–600 ms in 10 ms steps (space and Enter wait 100 ms longer)
+        val holdLabel = TextView(this).apply { textSize = 15f; setPadding(0, (8 * dp).toInt(), 0, 0) }
+        fun showHold(ms: Int) {
+            holdLabel.text = "Long-press delay: $ms ms" + when {
+                ms <= 200 -> "  (quick)"
+                ms >= 450 -> "  (relaxed)"
+                else -> ""
+            }
+        }
+        val holdNow = prefs.getInt("hold_ms", 250)
+        showHold(holdNow)
+        root.addView(holdLabel)
+        root.addView(SeekBar(this).apply {
+            max = (600 - 150) / 10
+            progress = (holdNow - 150) / 10
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                    val ms = 150 + value * 10
+                    showHold(ms)
+                    prefs.edit().putInt("hold_ms", ms).apply()
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) {}
+                override fun onStopTrackingTouch(bar: SeekBar?) {}
+            })
+            setPadding((8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt(), (14 * dp).toInt())
+        })
+        para("Try the new delay in the box below – it applies as soon as the keyboard opens again.")
         root.addView(EditText(this).apply {
             hint = "Test here"
             minLines = 3

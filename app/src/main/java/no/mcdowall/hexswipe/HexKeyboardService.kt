@@ -174,6 +174,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
 
     override fun onCreateInputView(): View {
         view = HexKeyboardView(this, this)
+        view.holdMs = prefs().getInt("hold_ms", 250).toLong()
         applyLayout()
         return view
     }
@@ -193,6 +194,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         lastWord = null
         spaceJustTyped = false
         autocorrect = prefs().getBoolean("autocorrect", true)
+        if (::view.isInitialized) view.holdMs = prefs().getInt("hold_ms", 250).toLong()
         val type = info?.inputType ?: 0
         val variation = type and InputType.TYPE_MASK_VARIATION
         fieldAllowsCorrection = (type and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT &&
