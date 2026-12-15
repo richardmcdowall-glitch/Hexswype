@@ -716,10 +716,10 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         path += downX; path += downY
         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         mode = if (k.type == KType.DELETE) Mode.DELETE else Mode.KEY
-        if (k.type == KType.SPACE && isLeftSpace(k)) uiHandler.postDelayed(spaceHold, 450)
-        if (k.type == KType.ENTER) uiHandler.postDelayed(enterHold, 450)
+        if (k.type == KType.SPACE && isLeftSpace(k)) uiHandler.postDelayed(spaceHold, 350)
+        if (k.type == KType.ENTER) uiHandler.postDelayed(enterHold, 350)
         if (k.type == KType.LETTER || k.type == KType.CHAR || k.type == KType.SPLIT || k.type == KType.MODE) {
-            uiHandler.postDelayed(longPress, 380)
+            uiHandler.postDelayed(longPress, 250)
         }
         invalidate()
     }
