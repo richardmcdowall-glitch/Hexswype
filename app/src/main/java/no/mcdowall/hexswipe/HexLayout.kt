@@ -105,8 +105,8 @@ object HexLayout {
     private fun split(top: String, bottom: String, x: Float, row: Int, hold: String? = null) =
         Key(KType.SPLIT, bottom, x, cy(row), hold = hold, top = top, bottom = bottom)
 
-    /** Question key (left of Enter on every page): tap "?", hold "!" (double-space gives ". ") */
-    private fun fullStop() = Key(KType.CHAR, "?", offX(4), cy(4), hold = "!")
+    /** Question key (left of Enter on every page): tap "?", hold "." – so the full stop is on every page */
+    private fun fullStop() = Key(KType.CHAR, "?", offX(4), cy(4), hold = ".")
 
     /** Middle row shared by both symbol pages: punctuation, spaces, page switch, shift gap, delete. */
     private fun symbolRow2(k: MutableList<Key>, a: Key, b: Key, pageKey: Key) {
