@@ -71,8 +71,9 @@ object HexLayout {
         k += letter("u", fullX(4), 1, "7")
         k += letter("l", fullX(5), 1, "(", ")")
         k += letter("p", fullX(6), 1, "\"", "'")
-        // Row 2: [@] [space] f h [space] [emoji/123]   + shift / delete in the edge gaps
-        k += Key(KType.CHAR, "@", offX(0), cy(2), hold = ":")
+        // Row 2: [.] [space] f h [space] [123]   + shift / delete in the edge gaps
+        // full stop has the same place on every page; here hold gives @
+        k += Key(KType.CHAR, ".", offX(0), cy(2), hold = "@")
         k += Key(KType.SPACE, "", offX(1), cy(2))
         k += letter("f", offX(2), 2, "8")
         k += letter("h", offX(3), 2, "9")
@@ -110,7 +111,7 @@ object HexLayout {
 
     /** Middle row shared by both symbol pages: punctuation, spaces, page switch, shift gap, delete. */
     private fun symbolRow2(k: MutableList<Key>, a: Key, b: Key, pageKey: Key) {
-        k += Key(KType.SPLIT, ".", offX(0), cy(2), hold = ":", top = ",", bottom = ".")
+        k += Key(KType.CHAR, ".", offX(0), cy(2), hold = ",")   // full stop, same place as on letters; hold = comma
         k += Key(KType.SPACE, "", offX(1), cy(2))
         k += a
         k += b
