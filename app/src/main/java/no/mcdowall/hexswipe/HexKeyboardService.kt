@@ -70,6 +70,12 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     // smart punctuation: a space we can move after . , ! ? : ;
     private var spaceJustTyped = false
 
+    // the . ? ! key: quick taps cycle through these
+    private val punctCycle = listOf(".", "?", "!")
+    private var punctIndex = -1
+    private var punctTime = 0L
+    private var punctTail = ""                            // what the last tap left before the cursor (". " or ".")
+
     // live delete drag / selection drag
     private var dragBuffer: String? = null                // text before the cursor when the drag began
     private var dragDeleted = 0
@@ -429,7 +435,34 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
 
     // ---------------------------------------------------------------- actions
 
+    /** Tap on the . ? ! key: first tap types ".", quick further taps swap it to ? then ! then . again. */
+    private fun cyclePunct() {
+        val ic = currentInputConnection ?: return
+        val now = SystemClock.uptimeMillis()
+        if (punctIndex >= 0 && now - punctTime < 700 && punctTail.isNotEmpty() &&
+            ic.getTextBeforeCursor(punctTail.length, 0)?.toString() == punctTail) {
+            val next = (punctIndex + 1) % punctCycle.size
+            val newTail = punctCycle[next] + punctTail.substring(1)
+            ic.beginBatchEdit()
+            ic.deleteSurroundingText(punctTail.length, 0)
+            ic.commitText(newTail, 1)
+            ic.endBatchEdit()
+            punctIndex = next
+            punctTail = newTail
+            punctTime = now
+            updateAutoCaps()
+            return
+        }
+        onText(punctCycle[0])
+        punctIndex = 0
+        punctTime = now
+        // smart punctuation may have moved a space after it ("word ." -> "word. ")
+        val after = ic.getTextBeforeCursor(2, 0)?.toString() ?: ""
+        punctTail = if (after.endsWith(". ")) ". " else "."
+    }
+
     override fun onText(text: String, fromFlick: Boolean) {
+        if (text == HexLayout.PUNCT_CYCLE_KEY) { cyclePunct(); return }
         val ic = currentInputConnection ?: return
         lastCorrection = null
         val wasSwipe = composing != null

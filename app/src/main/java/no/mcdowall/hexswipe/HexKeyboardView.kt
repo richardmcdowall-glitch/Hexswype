@@ -592,7 +592,11 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 }
             }
             KType.CHAR -> {
-                canvas.drawText(k.label, cx, base, textPaint)
+                if (k.label.length >= 3) {
+                    textPaint.textSize = 0.32f * u
+                    canvas.drawText(k.label.toCharArray().joinToString(" "), cx, cy - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
+                    textPaint.textSize = letterSize
+                } else canvas.drawText(k.label, cx, base, textPaint)
                 k.hold?.let {
                     val hint = it + k.alts.joinToString("")
                     if (hint.length <= 2) {
