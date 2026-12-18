@@ -108,8 +108,8 @@
       <tr><td>Hold + slide</td><td>a → å æ · p → " ' · l → ( ) · d → + − · m → * /</td></tr>
       <tr><td>Capitals</td><td>flick up on a letter · shift once / twice for caps lock</td></tr>
       <tr><td>Delete</td><td>tap = one letter · drag left = wipe, back right = undo · drag up = restore</td></tr>
-      <tr><td>🖍️ space</td><td>drag = highlight words (hold at the edge to go on) · release = edit menu</td></tr>
-      <tr><td>↔ space</td><td>drag = move cursor (hold at the edge to keep going) · double-tap space = ". "</td></tr>
+      <tr><td>🖍️ space</td><td>drag = highlight words (hold at the edge to go on) · release = edit menu · double-tap = highlight mode (trackpad; double-tap to finish → edit menu)</td></tr>
+      <tr><td>↔ space</td><td>drag = move cursor (hold at the edge to keep going) · double-tap = cursor mode (whole keyboard is a trackpad; double-tap to finish)</td></tr>
       <tr><td>Bar</td><td>🎤 voice · EN/NO language · blue word = autocorrect (delete undoes)</td></tr>
       <tr><td>Calculator</td><td>=125*12 → tap the answer</td></tr>
       <tr><td>123 key</td><td>tap: numbers &amp; symbols (¥?± for maths &amp; currency) · hold: emoji</td></tr>
@@ -280,9 +280,9 @@ const LESSONS = [
     goal: 'Type <em>blåbær</em>', check: v => /blåbær/i.test(v),
     demo: async c => { c.lang('NO'); await choose(c, 'a', ['å', 'æ'], 0); await choose(c, 'a', ['å', 'æ'], 1); await holdKey(c, 'o', 'ø'); c.bar('blåbær  ·  ø'); } },
   { id: 'punct', icon: '❗', title: 'Punctuation',
-    how: 'The <kbd>. ? !</kbd> key (left of <kbd>⏎</kbd>, on every page): one tap <kbd>.</kbd> two quick taps <kbd>?</kbd> three <kbd>!</kbd> – and round again. Double-tap space also gives ". ". Hold <kbd>v</kbd> for a comma, <kbd>c</kbd> for !, <kbd>b</kbd> for : and the <kbd>@</kbd> key for :',
+    how: 'The <kbd>. ? !</kbd> key (left of <kbd>⏎</kbd>, on every page): one tap <kbd>.</kbd> two quick taps <kbd>?</kbd> three <kbd>!</kbd> – and round again. Hold <kbd>v</kbd> for a comma, <kbd>c</kbd> for !, <kbd>b</kbd> for : and the <kbd>@</kbd> key for :',
     goal: 'Write a question <em>?</em> and an exclamation <em>!</em>', check: v => v.includes('?') && v.includes('!'),
-    demo: async c => { await tapKey(c, '?', '.'); await tapKey(c, '?', '?'); await tapKey(c, '?', '!'); await holdKey(c, 'v', ','); await tapKey(c, 'rspace'); await tapKey(c, 'rspace'); c.bar('double space → ". "'); } },
+    demo: async c => { await tapKey(c, '?', '.'); await tapKey(c, '?', '?'); await tapKey(c, '?', '!'); await holdKey(c, 'v', ','); } },
   { id: 'delete', icon: '⌫', title: 'Delete by dragging',
     how: 'Tap <kbd>⌫</kbd> for one letter. Press and drag left to wipe letters as you go – drag back right in the same move to bring them back. Drag up to restore the last thing you deleted.',
     goal: 'Clear this box by dragging left from ⌫', prefill: 'Delete this whole sentence by dragging left from the delete key',
@@ -292,19 +292,22 @@ const LESSONS = [
       await c.move({ x: KEYS.del.x - 4.5 * S, y: KEYS.del.y }, { x: KEYS.del.x - 2 * S, y: KEYS.del.y }, 700);
       c.trail(false); c.press('del', false); c.lift(); } },
   { id: 'select', icon: '✍️', title: 'Highlight and edit',
-    how: 'Press the yellow 🖍️ space and drag to highlight words – hold at the screen edge to keep going. Let go for 📋 Copy, ✂️ Cut, 📥 Paste, 🗂️ Clipboard, 🔍 Search and 🔠 Change case.',
+    how: 'Press the yellow 🖍️ space and drag to highlight words – hold at the screen edge to keep going. Let go for 📋 Copy, ✂️ Cut, 📥 Paste, 🗂️ Clipboard, 🔍 Search and 🔠 Change case. Or double-tap 🖍️: the whole keyboard becomes a trackpad that highlights as you move (up/down by lines); double-tap again for the menu.',
     goal: 'Make this shout: <em>MAKE ME SHOUT</em> (use 🔠 twice)', prefill: 'make me shout',
     check: v => /MAKE ME SHOUT/.test(v),
     demo: async c => { c.trail(true); c.put('lspace'); c.press('lspace'); await c.wait(250); c.bar('highlighting words…');
       await c.move('lspace', { x: 8, y: KEYS.lspace.y }, 800); await c.wait(500); c.trail(false); c.press('lspace', false); c.lift();
       c.bar('📋  ✂️  📥  🗂️  🔍  🔠'); await c.wait(1200); } },
   { id: 'cursor', icon: '↔️', title: 'Move the cursor',
-    how: 'Drag along the ↔ space bar to move the cursor letter by letter. Hold at the screen edge to keep it moving (it speeds up).',
+    how: 'Drag along the ↔ space bar to move the cursor letter by letter. Hold at the screen edge to keep it moving (it speeds up). Or double-tap ↔: the whole keyboard becomes a trackpad – across for letters, up and down for lines – until you double-tap again.',
     goal: 'Turn it into <em>Hello big world</em>', prefill: 'Hello world', check: v => /hello big world/i.test(v),
     demo: async c => { c.put('rspace'); c.press('rspace'); await c.wait(200); c.bar('◀ cursor');
       await c.move('rspace', { x: KEYS.rspace.x - 1.6 * S, y: KEYS.rspace.y }, 900);
       await c.move({ x: KEYS.rspace.x - 1.6 * S, y: KEYS.rspace.y }, { x: KEYS.rspace.x + 0.8 * S, y: KEYS.rspace.y }, 700);
-      c.bar('cursor ▶'); c.press('rspace', false); c.lift(); } },
+      c.bar('cursor ▶'); c.press('rspace', false); c.lift(); await c.wait(500);
+      await tapKey(c, 'rspace'); await tapKey(c, 'rspace'); c.bar('↔ cursor mode: drag anywhere');
+      c.put({ x: 3.5 * S, y: cy(2) }); await c.move({ x: 3.5 * S, y: cy(2) }, { x: 2 * S, y: cy(1) }, 600);
+      await c.move({ x: 2 * S, y: cy(1) }, { x: 5 * S, y: cy(3) }, 700); c.lift(); } },
   { id: 'calc', icon: '🧮', title: 'Pocket calculator',
     how: 'Type <kbd>=</kbd> and a sum (hold <kbd>j</kbd> for =, <kbd>d</kbd> for + −, <kbd>m</kbd> for * /). Tap the blue answer in the bar.',
     goal: 'Work out <em>=125*12</em> and tap the answer', check: v => /1500/.test(v),

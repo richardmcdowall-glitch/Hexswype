@@ -220,7 +220,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         super.onFinishInputView(finishingInput)
         stopVoice()
         commitComposing()
-        if (::view.isInitialized) { view.menuPage = 0; view.handwriting = false }
+        if (::view.isInitialized) { view.menuPage = 0; view.handwriting = false; view.padMode = 0 }
         if (unsaved > 0) saveLearning()
     }
 
@@ -748,6 +748,44 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         applyLayout()
         refreshTyping()
         if (view.handwriting) onHandwriting()
+    }
+
+    // ---------------------------------------------------------------- trackpad modes (double-tap a space bar)
+
+    override fun onSpaceDoubleTap(left: Boolean) {
+        val ic = currentInputConnection ?: return
+        // the first tap typed a space: take it back
+        if (ic.getTextBeforeCursor(1, 0)?.toString() == " ") ic.deleteSurroundingText(1, 0)
+        commitComposing()
+        lastCorrection = null
+        spaceJustTyped = false
+        lastSpace = 0
+        view.padMode = if (left) 2 else 1
+        view.barMessage = if (left) "🖍️ Highlight mode – double-tap to finish" else "↔ Cursor mode – double-tap to finish"
+    }
+
+    private fun arrow(code: Int, shifted: Boolean) {
+        val ic = currentInputConnection ?: return
+        if (!shifted) { sendDownUpKeyEvents(code); return }
+        val t = SystemClock.uptimeMillis()
+        val meta = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+        ic.sendKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0, meta))
+        ic.sendKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0, meta))
+    }
+
+    override fun onPadMove(dx: Int, dy: Int) {
+        val shifted = view.padMode == 2
+        repeat(kotlin.math.abs(dx)) { arrow(if (dx < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT, shifted) }
+        repeat(kotlin.math.abs(dy)) { arrow(if (dy < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN, shifted) }
+    }
+
+    override fun onPadEnd() {
+        val wasHighlight = view.padMode == 2
+        view.padMode = 0
+        view.barMessage = null
+        // finishing a highlight opens the edit menu, like letting go of the 🖍️ drag
+        if (wasHighlight && !currentInputConnection?.getSelectedText(0).isNullOrEmpty()) onSelectEnd()
+        else refreshTyping()
     }
 
     // ---------------------------------------------------------------- selection + edit menu

@@ -34,6 +34,9 @@ interface KeyboardActions {
     fun onSelect(words: Int)               // left space drag: >0 selects words to the left, <0 right
     fun onSelectEnd()                      // release: open the edit menu
     fun onMenu(id: String)
+    fun onSpaceDoubleTap(left: Boolean)    // double-tap 🖍️ (left) or ↔ (right): trackpad mode on
+    fun onPadMove(dx: Int, dy: Int)        // trackpad mode: letters across, lines up/down
+    fun onPadEnd()                         // double-tap in trackpad mode: off
     fun onHandwriting()                    // hold Enter
     fun onInk(strokes: List<FloatArray>, width: Float, height: Float)
     fun onHandwritingKey(id: String)
@@ -78,6 +81,8 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     var menuPage = 0                               // 0 none, 1 edit menu, 2 clipboard history
         set(v) { field = v; invalidate() }
     var clips: List<String> = emptyList()
+    var padMode = 0                                // 0 off, 1 cursor (↔), 2 highlight (🖍️)
+        set(v) { field = v; invalidate() }
     var holdMs = 250L                              // long-press delay (set in the app; space/Enter +100 ms)
     var handwriting = false                        // writing pad instead of keys
         set(v) { field = v; clearInk() }
@@ -114,7 +119,14 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private val cEnter = Color.rgb(74, 108, 247)
 
     // ---- touch state ----
-    private enum class Mode { NONE, KEY, SWIPE, SPACE_DRAG, SELECT_DRAG, DELETE, DELETE_DRAG, DONE, BAR, CHOOSER, EMOJI, PANEL, INK }
+    private enum class Mode { NONE, KEY, SWIPE, SPACE_DRAG, SELECT_DRAG, DELETE, DELETE_DRAG, DONE, BAR, CHOOSER, EMOJI, PANEL, INK, PAD }
+
+    // double-tap detection for the space bars and for leaving trackpad mode
+    private var lastSpaceTap = 0L
+    private var lastSpaceLeft = false
+    private var lastPadTap = 0L
+    private var padSentX = 0
+    private var padSentY = 0
 
     // handwriting strokes: x, y, t triples in pixels / ms
     private val strokes = ArrayList<ArrayList<Float>>()
@@ -248,6 +260,24 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         }
         if (mode == Mode.CHOOSER) drawChooser(canvas)
         if (mode == Mode.KEY) drawBubble(canvas)
+        if (padMode > 0) drawPadOverlay(canvas)
+    }
+
+    /** Trackpad mode: the keys dim and the whole keyboard becomes a pad. */
+    private fun drawPadOverlay(canvas: Canvas) {
+        val top = barH
+        val bottom = barH + HexLayout.HEIGHT * u + 0.12f * u
+        keyPaint.color = if (padMode == 2) Color.argb(205, 60, 50, 10) else Color.argb(205, 10, 18, 40)
+        canvas.drawRect(0f, top, width.toFloat(), bottom, keyPaint)
+        val size = textPaint.textSize
+        textPaint.textSize = 0.5f * u
+        val midY = (top + bottom) / 2f
+        canvas.drawText(if (padMode == 2) "🖍️  drag to highlight" else "↔  drag to move", width / 2f, midY - 0.1f * u, textPaint)
+        textPaint.textSize = 0.28f * u
+        textPaint.color = Color.rgb(200, 200, 210)
+        canvas.drawText("across = letters · up/down = lines · double-tap to finish", width / 2f, midY + 0.55f * u, textPaint)
+        textPaint.color = Color.WHITE
+        textPaint.textSize = size
     }
 
     /** Letter preview above the thumb. */
@@ -680,6 +710,12 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         val y = e.getY(index)
         downTime = SystemClock.uptimeMillis()
         if (y < barH) { mode = Mode.BAR; downX = x; return }
+        if (padMode > 0 && menuPage == 0) {
+            mode = Mode.PAD
+            downX = x; downY = y                 // pixels
+            padSentX = 0; padSentY = 0
+            return
+        }
         if (handwriting && menuPage == 0) {
             val b = hwButtons().firstOrNull { it.rect.contains(x, y) }
             if (b != null) {
@@ -731,6 +767,16 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
 
     private fun move(rx: Float, ry: Float) {
         if (mode == Mode.BAR || mode == Mode.NONE || mode == Mode.DONE) return
+        if (mode == Mode.PAD) {
+            val sx = ((rx - downX) / u / 0.25f).toInt()     // a letter per quarter key
+            val sy = ((ry - downY) / u / 0.55f).toInt()     // a line per half key
+            if (sx != padSentX || sy != padSentY) {
+                actions.onPadMove(sx - padSentX, sy - padSentY)
+                padSentX = sx; padSentY = sy
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }
+            return
+        }
         if (mode == Mode.INK) {
             strokes.lastOrNull()?.let { it += rx; it += ry.coerceAtMost(inkBottom()); it += (SystemClock.uptimeMillis() - inkStart).toFloat() }
             invalidate()
@@ -863,6 +909,11 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             Mode.BAR -> barTap(downX)
             Mode.PANEL -> panelTarget?.let { if (handwriting && menuPage == 0) actions.onHandwritingKey(it.id) else actions.onMenu(it.id) }
             Mode.INK -> uiHandler.postDelayed(sendInk, 650)   // pause after writing -> recognise
+            Mode.PAD -> if (padSentX == 0 && padSentY == 0) {
+                // a tap: two quick taps end the mode
+                val now = SystemClock.uptimeMillis()
+                if (now - lastPadTap < 320) { lastPadTap = 0; actions.onPadEnd() } else lastPadTap = now
+            }
             Mode.SELECT_DRAG -> actions.onSelectEnd()
             Mode.CHOOSER -> actions.onText(choices[choice])
             Mode.EMOJI -> emojiTarget?.let { t ->
@@ -901,7 +952,18 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             KType.MODE -> actions.onSymbols()
             KType.MODE2 -> if (downY < k.cy) actions.onMoreSymbols() else actions.onLetters()
             KType.ABC -> actions.onLetters()
-            KType.SPACE -> actions.onSpace()
+            KType.SPACE -> {
+                val now = SystemClock.uptimeMillis()
+                val left = isLeftSpace(k)
+                if (now - lastSpaceTap < 320 && lastSpaceLeft == left) {
+                    lastSpaceTap = 0
+                    actions.onSpaceDoubleTap(left)
+                } else {
+                    lastSpaceTap = now
+                    lastSpaceLeft = left
+                    actions.onSpace()
+                }
+            }
             KType.SHIFT -> if (k.label.isNotEmpty()) actions.onShift()
             KType.ENTER -> actions.onEnter()
             KType.DELETE -> actions.onDeleteTap()

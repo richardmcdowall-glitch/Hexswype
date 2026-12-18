@@ -10,14 +10,14 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | Letters | hold | numbers as on Typewise (e1 t2 y3 i4 r5 g6 u7 f8 h9 n0), ø on o, = on j, ! on c, comma on v, : on b |
 | @ key (left of the left space) | tap / hold | @ / : |
 | a / p / l / d / m | hold, then slide sideways, release | å æ / " ' / ( ) / + - / * / |
-| . ? ! key (left of Enter, every page) | quick taps | 1 tap . · 2 taps ? · 3 taps ! · 4 taps . again (double-tap space also gives ". ") |
+| . ? ! key (left of Enter, every page) | quick taps | 1 tap . · 2 taps ? · 3 taps ! · 4 taps . again |
 | Letters | slide across 2+ keys | swipe-typed word |
 | Delete key | tap | delete one letter (straight after an autocorrection: undo it) |
 | Delete key | press and drag left | delete letters live, faster the further you go; drag back right in the same stroke to put them back |
 | Delete key | drag up | restore the last deleted text |
-| Space | tap / double tap | space / ". " |
-| Left space (yellow 🖍️) | press and drag | highlight word by word; hold at the screen edge to keep extending (speeds up); release opens the edit menu (a long hold also opens it) |
-| Right space (↔) | drag left or right | move the cursor; hold at the screen edge to keep it moving (speeds up) |
+| Space | tap | space |
+| Left space (yellow 🖍️) | press and drag | highlight word by word; hold at the screen edge to keep extending (speeds up); release opens the edit menu (a long hold also opens it). Double-tap: highlight mode – the whole keyboard is a trackpad that selects (across = letters, up/down = lines); double-tap again to finish and open the edit menu |
+| Right space (↔) | drag left or right | move the cursor; hold at the screen edge to keep it moving (speeds up). Double-tap: cursor mode – the whole keyboard is a trackpad; double-tap again to finish |
 | Enter | hold | handwriting pad (Google ML Kit, on-device; language model downloads once per language) |
 | Calculator | type =sum, e.g. =125*12 or =1500*1,25 | answer in the bar; tap it to replace the sum, or the second option to keep "sum = answer". Works with + - * / × ÷ ^ % and brackets |
 | Edit menu | 📋 ✂️ 📥 🗂️ 🔍 🔠 | copy, cut, paste, clipboard history (last 10), web search, change case (lower → Title → UPPER) |
