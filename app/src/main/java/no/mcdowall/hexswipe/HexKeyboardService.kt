@@ -64,7 +64,8 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     private val learned = HashSet<String>()               // your own words: never corrected, swipeable
     private val usage = HashMap<String, Int>()            // how often you use each word
     private var nextWords: NextWords? = null
-    private var lastWord: String? = null                  // previous word, for learning word pairs
+    private var lastWord: String? = null                  // previous word ("<s>" = sentence start), for learning phrases
+    private var lastWord2: String? = null                 // the word before that
     private var unsaved = 0
 
     // smart punctuation: a space we can move after . , ! ? : ;
@@ -109,7 +110,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         try { getSystemService(ClipboardManager::class.java)?.addPrimaryClipChangedListener(clipListener) } catch (_: Exception) {}
         loadData()
         loader.execute {
-            val nw = NextWords(assets.open("bigrams_en.txt"), assets.open("bigrams_nb.txt"))
+            val nw = NextWords(assets.open("ngrams_en.txt"), assets.open("ngrams_nb.txt"))
             nw.load(prefs().getString("bigrams", "") ?: "")
             main.post { nextWords = nw }
         }
@@ -163,10 +164,11 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             val c = (usage[lower] ?: 0) + 1
             usage[lower] = c
             d.lex.boost[lower] = boostFor(c)
-            lastWord?.let { nextWords?.learn(it, lower) }
+            nextWords?.learn(lastWord2, lastWord, lower)       // pair and three-word phrase
             unsaved++
             if (unsaved >= 15) saveLearning()
         }
+        lastWord2 = lastWord
         lastWord = lower
     }
 
@@ -197,7 +199,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         lastCorrection = null
         typedWord = null
         typingOptions = emptyList()
-        lastWord = null
+        lastWord = "<s>"; lastWord2 = "<s>"
         spaceJustTyped = false
         autocorrect = prefs().getBoolean("autocorrect", true)
         if (::view.isInitialized) view.holdMs = prefs().getInt("hold_ms", 250).toLong()
@@ -307,6 +309,14 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     /** "word " just before the cursor (one space) -> "word", for next-word suggestions. */
+    /** Next-word likelihoods given the text before the word being typed or swiped. */
+    private fun contextScores(before: String): Map<String, Float> {
+        val nw = nextWords ?: return emptyMap()
+        val (p2, p1) = NextWords.context(before)
+        // read from the background while learning may be writing: skip context rather than crash
+        return try { nw.scores(p2, p1, norwegian) } catch (_: ConcurrentModificationException) { emptyMap() }
+    }
+
     private fun previousWordIn(text: String): String? {
         if (!text.endsWith(" ") || text.endsWith("  ")) return null
         val t = text.dropLast(1)
@@ -340,7 +350,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         val lower = word.lowercase()
         if (lower in learned) return null
         if (word[0].isUpperCase() && !atSentenceStart(before)) return null                // a name
-        val fixed = d.corrector.correct(lower, activeLang())
+        val fixed = d.corrector.correct(lower, activeLang(), contextScores(before), NextWords.Weights.correct)
             ?: lower.takeIf { !norwegian && (it == "i" || it.startsWith("i'")) }
             ?: return null
         val out = matchCase(fixed, word)
@@ -386,12 +396,13 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         if (d == null || !fieldAllowsCorrection || emoji) { showTyping(null, emptyList(), emptyList(), false); return }
         val wb = wordIn(textBefore)
         if (wb == null) {
-            // after a space: suggest the next word
-            val prev = previousWordIn(textBefore)
+            // after a space (or at the start): suggest the next word from the two words before
             val nw = nextWords
-            if (prev == null || nw == null) { showTyping(null, emptyList(), emptyList(), false); return }
+            val atGap = textBefore.isEmpty() || textBefore.last().isWhitespace()
+            val (p2, p1) = NextWords.context(textBefore)
+            if (!atGap || p1 == null || nw == null) { showTyping(null, emptyList(), emptyList(), false); return }
             val cap = shift > 0
-            val next = nw.suggest(prev, 3, norwegian).map { cased(it, cap, shift == 2) }
+            val next = nw.suggest(p2, p1, 3, norwegian).map { cased(it, cap, shift == 2) }
             showTyping("", next, next, false)
             return
         }
@@ -408,7 +419,8 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             }
             if (fix != null) add(fix, fix)
             add(word, if (known || fix == null) word else "“$word”")
-            for (c in d.lex.completions(lower, 3, activeLang())) add(matchCase(c, word), matchCase(c, word))
+            val ctx = contextScores(before)
+            for (c in d.lex.completions(lower, 3, activeLang(), ctx, NextWords.Weights.complete)) add(matchCase(c, word), matchCase(c, word))
             main.post {
                 if (gen != generation || composing != null || listening) return@post
                 showTyping(word, opts, shown, fix != null)
@@ -471,7 +483,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         val isPunct = text.length == 1 && text[0] in ".,!?:;"
         if (isPunct) {
             if (!wasSwipe) applyCorrection(text)
-            lastWord = null
+            if (text[0] in ".!?") { lastWord = "<s>"; lastWord2 = "<s>" }
             // "word |" + "." -> "word. |"  (the space we just added moves after the punctuation)
             val before = ic.getTextBeforeCursor(2, 0)
             if (spaceJustTyped && before != null && before.length == 2 && before[1] == ' ' && before[0].isLetterOrDigit()) {
@@ -498,7 +510,8 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         val dec = data?.decoder ?: return
         lastCorrection = null
         spaceJustTyped = false
-        val words = dec.decode(path, 4, activeLang())
+        val ctx = contextScores(ic.getTextBeforeCursor(160, 0)?.toString() ?: "")
+        val words = dec.decode(path, 4, activeLang(), ctx, NextWords.Weights.swipe)
         if (words.isEmpty()) return
         val hadComposing = composing != null
         ic.beginBatchEdit()
@@ -569,7 +582,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             ic.commitText(". ", 1)
             ic.endBatchEdit()
             lastSpace = 0
-            lastWord = null
+            lastWord = null; lastWord2 = null
         } else if (spaceJustTyped && before != null && before.isNotEmpty() && before.last() == ' ' &&
             now - lastSpace > 500) {
             // a space was already added for you (after a suggestion or punctuation): don't double it
@@ -585,7 +598,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     override fun onCursor(steps: Int) {
         lastCorrection = null
         spaceJustTyped = false
-        lastWord = null
+        lastWord = null; lastWord2 = null
         commitComposing()
         val code = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
         repeat(kotlin.math.abs(steps)) { sendDownUpKeyEvents(code) }
@@ -620,7 +633,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         val sel = ic.getSelectedText(0)
         if (!sel.isNullOrEmpty()) ic.commitText("", 1)
         else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
-        lastWord = null
+        lastWord = null; lastWord2 = null
         updateAutoCaps()
     }
 
@@ -630,7 +643,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         if (dragBuffer == null) {
             lastCorrection = null
             spaceJustTyped = false
-            lastWord = null
+            lastWord = null; lastWord2 = null
             commitComposing()
             dragBuffer = ic.getTextBeforeCursor(400, 0)?.toString() ?: ""
             dragDeleted = 0
@@ -672,7 +685,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         spaceJustTyped = false
         commitComposing()
         wordBeforeCursor()?.let { completed(it.first) }
-        lastWord = null
+        lastWord = "<s>"; lastWord2 = "<s>"
         val info = currentInputEditorInfo
         val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
         val noAction = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
@@ -1057,7 +1070,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         if (!before.isNullOrEmpty() && !before[0].isWhitespace()) t = " $t"
         ic.commitText(t, 1)
         useShiftOnce()
-        lastWord = null
+        lastWord = null; lastWord2 = null
         spaceJustTyped = false
         updateAutoCaps()
     }

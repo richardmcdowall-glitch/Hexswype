@@ -38,9 +38,12 @@ class Lexicon(entries: List<Triple<String, Float, Int>>) {
     fun score(i: Int): Float = zipf[i] + (boost[words[i]] ?: 0f)
 
     /** Most likely [lang] words starting with [prefix] (lower case), excluding the prefix itself. */
-    fun completions(prefix: String, limit: Int, lang: Int): List<String> {
+    fun completions(
+        prefix: String, limit: Int, lang: Int,
+        context: Map<String, Float> = emptyMap(), weight: Float = 0f
+    ): List<String> {
         if (prefix.isEmpty()) return emptyList()
-        val found = ArrayList<Int>()
+        val found = LinkedHashSet<Int>()
         for (i in 0 until words.size) {
             val w = words[i]
             if (w.length > prefix.length && w.startsWith(prefix) && inLang(i, lang)) {
@@ -48,7 +51,15 @@ class Lexicon(entries: List<Triple<String, Float, Int>>) {
                 if (found.size >= 60) break
             }
         }
-        return found.sortedByDescending { score(it) }.take(limit).map { words[it] }
+        // words the sentence so far makes likely, even if they are rarer overall
+        for (w in context.keys) {
+            if (w.length > prefix.length && w.startsWith(prefix)) {
+                val i = indexOf(w)
+                if (i >= 0 && inLang(i, lang)) found += i
+            }
+        }
+        return found.sortedByDescending { score(it) + weight * NextWords.bonus(context, words[it]) }
+            .take(limit).map { words[it] }
     }
 
     companion object {
@@ -114,7 +125,10 @@ class Corrector(private val lex: Lexicon, private val keyPos: Map<Char, Pair<Flo
      * a missing apostrophe (dont -> don't) or a rare spelling close to a far
      * more common word (teh -> the, recieve -> receive).
      */
-    fun correct(typed: String, lang: Int = Lexicon.EN or Lexicon.NO): String? {
+    fun correct(
+        typed: String, lang: Int = Lexicon.EN or Lexicon.NO,
+        context: Map<String, Float> = emptyMap(), weight: Float = 0f
+    ): String? {
         val typedZipf = lex.zipfOf(typed)
         val n = typed.length
         val limit = when {
@@ -133,7 +147,7 @@ class Corrector(private val lex: Lexicon, private val keyPos: Map<Char, Pair<Flo
             val c = cost(typed, w, limit)
             if (c > limit) continue
             val z = lex.score(i)
-            val score = -2f * c + 0.5f * z
+            val score = -2f * c + 0.5f * z + weight * NextWords.bonus(context, w)
             if (score > bestScore) { bestScore = score; best = w; bestZipf = z }
         }
         if (best == null || typedZipf == null) return best

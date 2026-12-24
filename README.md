@@ -32,7 +32,8 @@ Swiping passes over o for ø and a for å/æ; the suggestion bar offers the othe
 ## Languages and learning
 - EN/NO picks the language for the suggestion bar: completions, next words, autocorrect fixes and swipe alternatives. The first swipe result can be either language, and correct words in the other language are never "fixed". EN/NO also sets the voice language and English "i" → "I".
 - Words you use often rank higher. Word pairs you type are learned for next-word suggestions.
-- Next-word starter lists: top English word pairs from Google Books (orgtre/google-books-ngram-frequency); Norwegian pairs counted from the UD Norwegian Bokmål treebank.
+- Predictions use the two words before the cursor (and sentence starts) for next-word suggestions, completions, swipe guesses and autocorrect. Your own pairs and three-word phrases are learned and outrank the starter lists after 2–3 uses.
+- Starter phrases (assets/ngrams_*.txt, built by counting): English from NLTK's web text and chat corpora, the Brown corpus and Google Books' common 2- and 3-word phrases (orgtre/google-books-ngram-frequency); Norwegian from the UD Norwegian Bokmål treebank and NoReC_fine review sentences.
 - After a space, ". , ! ? : ;" moves in front of the space ("word ." → "word. ").
 
 ## Autocorrect

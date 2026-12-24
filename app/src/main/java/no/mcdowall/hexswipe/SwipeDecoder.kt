@@ -47,7 +47,10 @@ class SwipeDecoder(private val lex: Lexicon, private val keyPos: Map<Char, Pair<
     }
 
     /** [path] is x0 y0 x1 y1 ... in key units. Returns best words first. */
-    fun decode(path: FloatArray, limit: Int = 4, lang: Int = Lexicon.EN or Lexicon.NO): List<String> {
+    fun decode(
+        path: FloatArray, limit: Int = 4, lang: Int = Lexicon.EN or Lexicon.NO,
+        context: Map<String, Float> = emptyMap(), weight: Float = 0f
+    ): List<String> {
         if (path.size < 4) return emptyList()
         val g = resample(path)
         val gs = normalise(g)
@@ -69,6 +72,12 @@ class SwipeDecoder(private val lex: Lexicon, private val keyPos: Map<Char, Pair<
             best += score to e.lexIndex
         }
         best.sortByDescending { it.first }
+        // the words before the cursor re-rank the closest shapes ("for"/"før" after "takk")
+        if (weight > 0f && context.isNotEmpty() && best.size > 1) {
+            val top = best.take(25).map { (s, i) -> (s + weight * NextWords.bonus(context, lex.words[i])) to i }
+                .sortedByDescending { it.first }
+            for (k in top.indices) best[k] = top[k]
+        }
         val out = ArrayList<String>()
         for ((k, pair) in best.withIndex()) {
             val w = lex.words[pair.second]
