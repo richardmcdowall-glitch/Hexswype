@@ -72,12 +72,12 @@ object HexLayout {
         k += letter("l", fullX(5), 1, "(", ")")
         k += letter("p", fullX(6), 1, "\"", "'")
         // Row 2: [@] [space] f h [space] [emoji/123]   + shift / delete in the edge gaps
-        k += Key(KType.CHAR, "@", offX(0), cy(2), hold = ":")
+        k += Key(KType.CHAR, AT_CYCLE_KEY, offX(0), cy(2))          // taps: @ then :
         k += Key(KType.SPACE, "", offX(1), cy(2))
         k += letter("f", offX(2), 2, "8")
         k += letter("h", offX(3), 2, "9")
         k += Key(KType.SPACE, "", offX(4), cy(2))
-        k += Key(KType.MODE, "123", offX(5), cy(2), hold = "😊")   // tap: 123 page, hold: emoji
+        k += Key(KType.MODE, DIGIT_CYCLE_KEY, offX(5), cy(2), hold = "123")   // taps: 0,1…9; hold: 123 page
         k += Key(KType.SHIFT, "⇧", 0.25f, cy(2), edge = true)
         k += Key(KType.DELETE, "⌫", 6.75f, cy(2), edge = true)
         // Row 3: z s d n m j k
@@ -91,9 +91,9 @@ object HexLayout {
         // Row 4: x c v b [. ? !] [enter]
         // ! on c, comma on v
         k += letter("x", offX(0), 4)
-        k += letter("c", offX(1), 4, "!")
-        k += letter("v", offX(2), 4, ",")
-        k += letter("b", offX(3), 4, ":")
+        k += letter("c", offX(1), 4)
+        k += letter("v", offX(2), 4)
+        k += letter("b", offX(3), 4)
         k += fullStop()
         k += Key(KType.ENTER, "⏎", offX(5), cy(4))
         return k
@@ -109,6 +109,21 @@ object HexLayout {
     private fun fullStop() = Key(KType.CHAR, PUNCT_CYCLE_KEY, offX(4), cy(4))
 
     const val PUNCT_CYCLE_KEY = ".?!"
+    const val AT_CYCLE_KEY = "@:"
+    const val DIGIT_CYCLE_KEY = "0-9"
+
+    /**
+     * What quick taps on a key cycle through, or null for an ordinary key.
+     * Letters with a hold character but no number: letter, double letter, then the hold characters.
+     */
+    fun tapCycle(k: Key): List<String>? = when {
+        k.label == PUNCT_CYCLE_KEY -> listOf(".", "?", "!")
+        k.label == AT_CYCLE_KEY -> listOf("@", ":")
+        k.label == DIGIT_CYCLE_KEY -> (0..9).map { it.toString() }
+        k.type == KType.LETTER && k.hold != null && !k.hold[0].isDigit() ->
+            listOf(k.label, k.label + k.label, k.hold) + k.alts
+        else -> null
+    }
 
     /** Middle row shared by both symbol pages: punctuation, spaces, page switch, shift gap, delete. */
     private fun symbolRow2(k: MutableList<Key>, a: Key, b: Key, pageKey: Key) {

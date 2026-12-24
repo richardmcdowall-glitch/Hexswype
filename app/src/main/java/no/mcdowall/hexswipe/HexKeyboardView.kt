@@ -23,6 +23,8 @@ import kotlin.math.sin
 /** Everything the view reports back to the keyboard service. */
 interface KeyboardActions {
     fun onText(text: String, fromFlick: Boolean = false)
+    fun onTap(key: Key)                    // a plain tap: the service may cycle (l, ll, (, ) …)
+    fun onQuill()                          // 🪶: handwriting pad on/off
     fun onSwipe(path: FloatArray)
     fun onSpace()
     fun onCursor(steps: Int)
@@ -518,11 +520,11 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private fun drawBar(canvas: Canvas) {
         textPaint.textSize = 0.3f * u
         val mid = barH * 0.5f - (textPaint.descent() + textPaint.ascent()) / 2
-        // voice button, left
-        keyPaint.color = if (listening) Color.rgb(200, 60, 60) else cKey
+        // quill button, left: tap = handwriting, hold = voice
+        keyPaint.color = if (listening) Color.rgb(200, 60, 60) else if (handwriting) cKeyPressed else cKey
         val m = RectF(padX, barH * 0.14f, padX + micW, barH * 0.86f)
         canvas.drawRoundRect(m, barH * 0.3f, barH * 0.3f, keyPaint)
-        canvas.drawText("🎤", m.centerX(), mid, textPaint)
+        canvas.drawText(if (listening) "🎤" else "🪶", m.centerX(), mid, textPaint)
         // language button, right
         keyPaint.color = cKey
         val r = RectF(width - langW - padX, barH * 0.14f, width - padX, barH * 0.86f)
@@ -641,11 +643,14 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 }
             }
             KType.MODE -> {
-                // "123", with the emoji you get by holding shown small in the corner
-                textPaint.textSize = 0.32f * u
-                canvas.drawText("123", cx, cy - (textPaint.descent() + textPaint.ascent()) / 2 + 0.04f * u, textPaint)
+                // "0–9" (taps cycle the digits), with "123" (hold: number page) small in the corner
+                textPaint.textSize = 0.3f * u
+                canvas.drawText("0–9", cx, cy - (textPaint.descent() + textPaint.ascent()) / 2 + 0.05f * u, textPaint)
                 textPaint.textSize = letterSize
-                canvas.drawText("😊", cx + 0.22f * u, cy - 0.22f * u, smallPaint)
+                val size = smallPaint.textSize
+                smallPaint.textSize = 0.16f * u
+                canvas.drawText("123", cx, cy - 0.24f * u, smallPaint)
+                smallPaint.textSize = size
             }
             KType.SPLIT, KType.MODE2 -> {
                 textPaint.textSize = 0.3f * u
@@ -709,7 +714,11 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         val x = e.getX(index)
         val y = e.getY(index)
         downTime = SystemClock.uptimeMillis()
-        if (y < barH) { mode = Mode.BAR; downX = x; return }
+        if (y < barH) {
+            mode = Mode.BAR; downX = x
+            if (x < slotLeft()) uiHandler.postDelayed(quillHold, holdMs + 100L)
+            return
+        }
         if (padMode > 0 && menuPage == 0) {
             mode = Mode.PAD
             downX = x; downY = y                 // pixels
@@ -888,7 +897,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         if (mode != Mode.KEY) return
         val h = k.hold ?: return
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        if (k.type == KType.MODE) { actions.onEmojiPanel(); mode = Mode.DONE; return }
+        if (k.type == KType.MODE) { actions.onSymbols(); mode = Mode.DONE; return }
         if (k.alts.isEmpty()) {
             actions.onText(h)
             mode = Mode.DONE
@@ -927,7 +936,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             Mode.KEY -> if (k != null) {
                 when {
                     menuArmed -> actions.onSelectEnd()
-                    enterArmed -> actions.onHandwriting()
+                    enterArmed -> actions.onEmojiPanel()
                     else -> tap(k)
                 }
             }
@@ -945,11 +954,11 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         when (k.type) {
             KType.LETTER -> {
                 if (dy < -0.35f && abs(dx) < 0.6f * abs(dy)) actions.onText(k.label.uppercase(), fromFlick = true)
-                else actions.onText(k.label)
+                else actions.onTap(k)
             }
-            KType.CHAR -> actions.onText(k.label)
+            KType.CHAR -> actions.onTap(k)
             KType.SPLIT -> actions.onText((if (downY < k.cy) k.top else k.bottom) ?: k.label)
-            KType.MODE -> actions.onSymbols()
+            KType.MODE -> actions.onTap(k)
             KType.MODE2 -> if (downY < k.cy) actions.onMoreSymbols() else actions.onLetters()
             KType.ABC -> actions.onLetters()
             KType.SPACE -> {
@@ -970,15 +979,20 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         }
     }
 
+    private val quillHold = Runnable {
+        if (mode == Mode.BAR) { mode = Mode.DONE; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); actions.onVoice() }
+    }
+
     private fun barTap(x: Float) {
         if (x > width - langW - padX * 2) { actions.onLanguage(); return }
-        if (x < slotLeft()) { actions.onVoice(); return }
+        if (x < slotLeft()) { if (listening) actions.onVoice() else actions.onQuill(); return }
         if (barMessage != null) return
         val i = ((x - slotLeft()) / slotW()).toInt()
         if (i in candidates.indices) actions.onCandidate(i)
     }
 
     private fun reset() {
+        uiHandler.removeCallbacks(quillHold)
         uiHandler.removeCallbacks(longPress)
         uiHandler.removeCallbacks(spaceHold)
         uiHandler.removeCallbacks(enterHold)

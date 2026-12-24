@@ -71,11 +71,6 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     // smart punctuation: a space we can move after . , ! ? : ;
     private var spaceJustTyped = false
 
-    // the . ? ! key: quick taps cycle through these
-    private val punctCycle = listOf(".", "?", "!")
-    private var punctIndex = -1
-    private var punctTime = 0L
-    private var punctTail = ""                            // what the last tap left before the cursor (". " or ".")
 
     // live delete drag / selection drag
     private var dragBuffer: String? = null                // text before the cursor when the drag began
@@ -447,34 +442,66 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
 
     // ---------------------------------------------------------------- actions
 
-    /** Tap on the . ? ! key: first tap types ".", quick further taps swap it to ? then ! then . again. */
-    private fun cyclePunct() {
+    // ---------------------------------------------------------------- tap cycles + smart brackets
+
+    // quick taps on one key cycle through its list (HexLayout.tapCycle): . ? ! · @ : · 0…9 · l ll ( )
+    private var cycKey: Key? = null
+    private var cycIndex = 0
+    private var cycTime = 0L
+    private var cycTail = ""          // what the last tap left before the cursor
+    private var cycAfter = ""         // what it left after the cursor (a closing bracket)
+    private var cycUpper = false
+    private var cycAllCaps = false
+    private var cycSpace = false      // smart punctuation moved a space after it ("word. ")
+
+    private val closing = mapOf("(" to ")", "[" to "]", "{" to "}")
+
+    /** A closing bracket only gets added where it can't split a word. */
+    private fun pairFits(): Boolean {
+        val a = currentInputConnection?.getTextAfterCursor(1, 0)
+        return a.isNullOrEmpty() || a[0].isWhitespace() || a[0] in ")]}.,!?;:"
+    }
+
+    override fun onTap(key: Key) {
+        val items = HexLayout.tapCycle(key)
+        if (items == null) { onText(key.label); return }
         val ic = currentInputConnection ?: return
         val now = SystemClock.uptimeMillis()
-        if (punctIndex >= 0 && now - punctTime < 700 && punctTail.isNotEmpty() &&
-            ic.getTextBeforeCursor(punctTail.length, 0)?.toString() == punctTail) {
-            val next = (punctIndex + 1) % punctCycle.size
-            val newTail = punctCycle[next] + punctTail.substring(1)
+        if (cycKey == key && now - cycTime < 700 && cycTail.isNotEmpty() &&
+            ic.getTextBeforeCursor(cycTail.length, 0)?.toString() == cycTail &&
+            (cycAfter.isEmpty() || ic.getTextAfterCursor(cycAfter.length, 0)?.toString() == cycAfter)) {
+            // a further quick tap: swap what the last tap typed for the next item
+            cycIndex = (cycIndex + 1) % items.size
+            var t = items[cycIndex]
+            if (cycAllCaps) t = t.uppercase() else if (cycUpper) t = t.replaceFirstChar { it.uppercaseChar() }
+            if (cycSpace) t += " "
             ic.beginBatchEdit()
-            ic.deleteSurroundingText(punctTail.length, 0)
-            ic.commitText(newTail, 1)
+            ic.deleteSurroundingText(cycTail.length, cycAfter.length)
+            ic.commitText(t, 1)
+            cycAfter = ""
+            val close = closing[t]
+            if (close != null && pairFits()) { ic.commitText(close, 0); cycAfter = close }
             ic.endBatchEdit()
-            punctIndex = next
-            punctTail = newTail
-            punctTime = now
+            cycTail = t
+            cycTime = now
             updateAutoCaps()
             return
         }
-        onText(punctCycle[0])
-        punctIndex = 0
-        punctTime = now
-        // smart punctuation may have moved a space after it ("word ." -> "word. ")
-        val after = ic.getTextBeforeCursor(2, 0)?.toString() ?: ""
-        punctTail = if (after.endsWith(". ")) ". " else "."
+        // first tap: type it the normal way (autocorrect, smart spaces, shift …)
+        val capsLock = shift == 2
+        onText(items[0])
+        cycKey = key; cycIndex = 0; cycTime = now; cycAfter = ""; cycAllCaps = capsLock
+        val first = items[0]
+        val before = ic.getTextBeforeCursor(first.length + 1, 0)?.toString() ?: ""
+        when {
+            !first[0].isLetterOrDigit() && before.endsWith("$first ") -> { cycTail = "$first "; cycSpace = true }
+            before.lowercase().endsWith(first.lowercase()) -> { cycTail = before.takeLast(first.length); cycSpace = false }
+            else -> { cycKey = null; cycTail = "" }
+        }
+        cycUpper = cycTail.isNotEmpty() && cycTail[0].isUpperCase()
     }
 
     override fun onText(text: String, fromFlick: Boolean) {
-        if (text == HexLayout.PUNCT_CYCLE_KEY) { cyclePunct(); return }
         val ic = currentInputConnection ?: return
         lastCorrection = null
         val wasSwipe = composing != null
@@ -500,7 +527,17 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         // A letter typed straight after a swiped word starts a new word.
         if (wasSwipe && isLetter) ic.commitText(" ", 1)
         val out = if (isLetter && shift > 0 && !fromFlick) text.uppercase() else text
-        ic.commitText(out, 1)
+        val close = closing[out]
+        if (close != null) {
+            // ( → () with the cursor inside
+            ic.commitText(out, 1)
+            if (pairFits()) ic.commitText(close, 0)
+        } else if (out in closing.values && ic.getTextAfterCursor(1, 0)?.toString() == out) {
+            // typing ) just before a ) steps over it
+            ic.beginBatchEdit(); ic.deleteSurroundingText(0, 1); ic.commitText(out, 1); ic.endBatchEdit()
+        } else {
+            ic.commitText(out, 1)
+        }
         useShiftOnce()
         updateAutoCaps()
     }
@@ -631,6 +668,16 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             view.candidates = options
         }
         val sel = ic.getSelectedText(0)
+        // deleting into an empty pair "(|)" removes both brackets
+        if (sel.isNullOrEmpty()) {
+            val b = ic.getTextBeforeCursor(1, 0)?.toString()
+            if (b != null && closing[b] != null && ic.getTextAfterCursor(1, 0)?.toString() == closing[b]) {
+                ic.deleteSurroundingText(1, 1)
+                lastWord = null; lastWord2 = null
+                updateAutoCaps()
+                return
+            }
+        }
         if (!sel.isNullOrEmpty()) ic.commitText("", 1)
         else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
         lastWord = null; lastWord2 = null
@@ -915,6 +962,10 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     // ---------------------------------------------------------------- handwriting
+
+    override fun onQuill() {
+        if (view.handwriting) onHandwritingKey("abc") else onHandwriting()
+    }
 
     override fun onHandwriting() {
         commitComposing()

@@ -103,17 +103,19 @@
     <summary>Quick reference</summary>
     <table>
       <tr><td>Hold for numbers</td><td>e1 t2 y3 i4 · r5 g6 u7 · f8 h9 · n0</td></tr>
-      <tr><td>Hold</td><td>o → ø · j → = · c → ! · v → , · b → : · @ key → : </td></tr>
+      <tr><td>Hold</td><td>o → ø · j → =</td></tr>
+      <tr><td>Quick taps</td><td>o → oo → ø · a → aa → å → æ · l → ll → ( → ) · d → dd → + → − · m → mm → * → / · p → pp → " → ' · j → jj → = · @: key → @ → :</td></tr>
       <tr><td>. ? ! key</td><td>1 tap . · 2 taps ? · 3 taps ! · then round again (every page)</td></tr>
       <tr><td>Hold + slide</td><td>a → å æ · p → " ' · l → ( ) · d → + − · m → * /</td></tr>
       <tr><td>Capitals</td><td>flick up on a letter · shift once / twice for caps lock</td></tr>
       <tr><td>Delete</td><td>tap = one letter · drag left = wipe, back right = undo · drag up = restore</td></tr>
       <tr><td>🖍️ space</td><td>drag = highlight words (hold at the edge to go on) · release = edit menu · double-tap = highlight mode (trackpad; double-tap to finish → edit menu)</td></tr>
       <tr><td>↔ space</td><td>drag = move cursor (hold at the edge to keep going) · double-tap = cursor mode (whole keyboard is a trackpad; double-tap to finish)</td></tr>
-      <tr><td>Bar</td><td>🎤 voice · EN/NO language · blue word = autocorrect (delete undoes)</td></tr>
+      <tr><td>Bar</td><td>🪶 tap = handwriting, hold = voice · EN/NO language · blue word = autocorrect (delete undoes)</td></tr>
       <tr><td>Calculator</td><td>=125*12 → tap the answer</td></tr>
-      <tr><td>123 key</td><td>tap: numbers &amp; symbols (¥?± for maths &amp; currency) · hold: emoji</td></tr>
-      <tr><td>Hold Enter</td><td>handwriting pad</td></tr>
+      <tr><td>0–9 key</td><td>taps: 0, 1, 2 … 9 · hold: number &amp; symbol page (¥?± for maths &amp; currency)</td></tr>
+      <tr><td>Brackets</td><td>( gives () · ) steps over · ⌫ removes an empty pair</td></tr>
+      <tr><td>Hold Enter</td><td>emoji</td></tr>
     </table>
   </details>
   <button class="reset" id="reset">Start the lessons again</button>
@@ -128,11 +130,11 @@ const KEYS = {};
 function key(name, label, x, y, opts = {}) { KEYS[name] = Object.assign({ name, label, x, y }, opts); }
 [['w',''],['e','1'],['t','2'],['y','3'],['i','4'],['o','ø']].forEach(([k,h],c) => key(k,k,off(c),cy(0),{hint:h}));
 [['q',''],['a','åæ'],['r','5'],['g','6'],['u','7'],['l','()'],['p','"\'']].forEach(([k,h],c) => key(k,k,full(c),cy(1),{hint:h}));
-key('@','@',off(0),cy(2),{hint:':'}); key('lspace','🖍️',off(1),cy(2),{cls:'hl'});
+key('@','@:',off(0),cy(2),{}); key('lspace','🖍️',off(1),cy(2),{cls:'hl'});
 key('f','f',off(2),cy(2),{hint:'8'}); key('h','h',off(3),cy(2),{hint:'9'});
-key('rspace','↔',off(4),cy(2),{cls:'sp'}); key('mode','123',off(5),cy(2),{hint:'😊'});
+key('rspace','↔',off(4),cy(2),{cls:'sp'}); key('mode','0–9',off(5),cy(2),{hint:'123'});
 [['z',''],['s',''],['d','+−'],['n','0'],['m','*/'],['j','='],['k','']].forEach(([k,h],c) => key(k,k,full(c),cy(3),{hint:h}));
-[['x',''],['c','!'],['v',','],['b',':']].forEach(([k,h],c) => key(k,k,off(c),cy(4),{hint:h}));
+[['x',''],['c',''],['v',''],['b','']].forEach(([k,h],c) => key(k,k,off(c),cy(4),{hint:h}));
 key('?','. ? !',off(4),cy(4),{}); key('enter','⏎',off(5),cy(4),{cls:'en'});
 key('shift','⇧',0.25*S,cy(2),{edge:true}); key('del','⌫',6.75*S,cy(2),{edge:true});
 const W = 7 * S, H = BAR + (4 * ROW + 2 * R) * S + 4;
@@ -155,7 +157,7 @@ function buildBoard(host) {
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}` }, host);
   el('rect', { x: 0, y: 0, width: W, height: BAR - 4, rx: 8, class: 'bar' }, svg);
   const bar = {
-    mic: el('text', { x: 18, y: (BAR - 4) / 2, class: 'barTxt' }, svg, '🎤'),
+    mic: el('text', { x: 18, y: (BAR - 4) / 2, class: 'barTxt' }, svg, '🪶'),
     mid: el('text', { x: W / 2, y: (BAR - 4) / 2, class: 'barTxt' }, svg, ''),
     lang: el('text', { x: W - 18, y: (BAR - 4) / 2, class: 'barTxt' }, svg, 'EN'),
   };
@@ -240,6 +242,7 @@ function makeCtx(b, t) {
   return ctx;
 }
 
+function b_mic(c, t) { const m = document.querySelectorAll('.lesson.open .barTxt')[0]; if (m) m.textContent = t; }
 async function tapKey(c, n, show) { c.put(n); c.press(n); const bb = show ? c.bubble(show, n) : null; await c.wait(220); c.press(n, false); if (bb) bb.remove(); await c.wait(120); }
 async function holdKey(c, n, out) { c.put(n); c.press(n); await c.wait(550); const bb = c.bubble(out, n); await c.wait(500); c.press(n, false); bb.remove(); c.lift(); await c.wait(200); }
 async function choose(c, n, opts, pick) {
@@ -272,17 +275,18 @@ const LESSONS = [
     demo: async c => { c.put('o'); c.press('o'); await c.move('o', { x: KEYS.o.x, y: KEYS.o.y - 26 }, 180); const bb = c.bubble('O', 'o'); await c.wait(500); bb.remove(); c.press('o', false); c.lift();
       for (const k of ['s', 'l', 'o']) await tapKey(c, k, k); c.bar('Oslo'); } },
   { id: 'numbers', icon: '🔢', title: 'Numbers without switching',
-    how: 'Hold a key for its small number: <kbd>e</kbd>1 <kbd>t</kbd>2 <kbd>y</kbd>3 <kbd>i</kbd>4 <kbd>r</kbd>5 <kbd>g</kbd>6 <kbd>u</kbd>7 <kbd>f</kbd>8 <kbd>h</kbd>9 <kbd>n</kbd>0.',
+    how: 'Hold a key for its small number: <kbd>e</kbd>1 <kbd>t</kbd>2 <kbd>y</kbd>3 <kbd>i</kbd>4 <kbd>r</kbd>5 <kbd>g</kbd>6 <kbd>u</kbd>7 <kbd>f</kbd>8 <kbd>h</kbd>9 <kbd>n</kbd>0. Or tap the <kbd>0–9</kbd> key: once for 0, twice for 1 … ten times for 9. Hold it for the number page.',
     goal: 'Type <em>2026</em> by holding letters', check: v => /2026/.test(v),
     demo: async c => { for (const [k, n] of [['t', '2'], ['n', '0'], ['t', '2'], ['g', '6']]) await holdKey(c, k, n); c.bar('2026'); } },
   { id: 'norsk', icon: '🇳🇴', title: 'Æ, Ø and Å',
-    how: 'Hold <kbd>o</kbd> for ø. Hold <kbd>a</kbd>, then slide sideways to pick å or æ and let go.',
+    how: 'Hold <kbd>o</kbd> for ø, or tap it quickly: o → oo → ø. Hold <kbd>a</kbd> and slide to pick å or æ, or tap: a → aa → å → æ. The same works on every letter with small characters: l → ll → ( → ), d → dd → + → −, m → mm → * → /, p → pp → " → \', j → jj → =.',
     goal: 'Type <em>blåbær</em>', check: v => /blåbær/i.test(v),
-    demo: async c => { c.lang('NO'); await choose(c, 'a', ['å', 'æ'], 0); await choose(c, 'a', ['å', 'æ'], 1); await holdKey(c, 'o', 'ø'); c.bar('blåbær  ·  ø'); } },
+    demo: async c => { c.lang('NO'); await choose(c, 'a', ['å', 'æ'], 0); await choose(c, 'a', ['å', 'æ'], 1);
+      for (const t of ['o', 'oo', 'ø']) await tapKey(c, 'o', t); c.bar('blåbær  ·  ø'); } },
   { id: 'punct', icon: '❗', title: 'Punctuation',
-    how: 'The <kbd>. ? !</kbd> key (left of <kbd>⏎</kbd>, on every page): one tap <kbd>.</kbd> two quick taps <kbd>?</kbd> three <kbd>!</kbd> – and round again. Hold <kbd>v</kbd> for a comma, <kbd>c</kbd> for !, <kbd>b</kbd> for : and the <kbd>@</kbd> key for :',
+    how: 'The <kbd>. ? !</kbd> key (left of <kbd>⏎</kbd>, on every page): one tap <kbd>.</kbd> two quick taps <kbd>?</kbd> three <kbd>!</kbd> – and round again. The <kbd>@:</kbd> key works the same way: one tap @, two :. Brackets close themselves: ( gives () with the cursor inside, typing ) steps over it, and ⌫ on an empty () removes both.',
     goal: 'Write a question <em>?</em> and an exclamation <em>!</em>', check: v => v.includes('?') && v.includes('!'),
-    demo: async c => { await tapKey(c, '?', '.'); await tapKey(c, '?', '?'); await tapKey(c, '?', '!'); await holdKey(c, 'v', ','); } },
+    demo: async c => { await tapKey(c, '?', '.'); await tapKey(c, '?', '?'); await tapKey(c, '?', '!'); await tapKey(c, '@', '@'); await tapKey(c, '@', ':'); } },
   { id: 'delete', icon: '⌫', title: 'Delete by dragging',
     how: 'Tap <kbd>⌫</kbd> for one letter. Press and drag left to wipe letters as you go – drag back right in the same move to bring them back. Drag up to restore the last thing you deleted.',
     goal: 'Clear this box by dragging left from ⌫', prefill: 'Delete this whole sentence by dragging left from the delete key',
@@ -315,19 +319,19 @@ const LESSONS = [
       await choose(c, 'm', ['*', '/'], 0); for (const [k, n] of [['e', '1'], ['t', '2']]) await holdKey(c, k, n);
       c.bar('= 1500', true); await c.wait(600); } },
   { id: 'emoji', icon: '😊', title: 'Emoji',
-    how: 'Hold the <kbd>123</kbd> key (tap it for numbers and symbols). Your recent emoji come first; tabs along the bottom change page.',
+    how: 'Hold <kbd>⏎</kbd> for emoji. Your recent emoji come first; tabs along the bottom change page.',
     goal: 'Add any emoji', check: v => emojiRe.test(v),
-    demo: async c => { await holdKey(c, 'mode', '😊');
+    demo: async c => { await holdKey(c, 'enter', '😊');
       c.bar('😀 😂 🥰 👍 🎉 ❤️'); await c.wait(900); } },
   { id: 'voice', icon: '🎤', title: 'Voice typing',
-    how: 'Tap 🎤 at the left of the bar and speak; tap again to stop. EN / NO picks the language.',
+    how: 'Hold 🪶 at the left of the bar and speak; it turns into 🎤 while listening – tap it to stop. EN / NO picks the language.',
     goal: 'Say a short sentence', check: v => v.trim().split(/\s+/).length >= 3,
-    demo: async c => { c.put({ x: 18, y: (BAR - 4) / 2 }); await c.wait(300); c.lift(); c.bar('Listening… 🔴');
-      await c.wait(900); c.bar('🎤 see you at the meeting'); await c.wait(700); } },
-  { id: 'hand', icon: '🖊️', title: 'Handwriting',
-    how: 'Hold <kbd>⏎</kbd> to open the writing pad. Write a word with your finger and pause – it is typed for you. ⌨ ABC goes back.',
-    goal: 'Hold ⏎ and write <em>hi</em>', check: v => /hi/i.test(v),
-    demo: async c => { c.put('enter'); c.press('enter'); await c.wait(600); c.press('enter', false); c.lift();
+    demo: async c => { c.put({ x: 18, y: (BAR - 4) / 2 }); await c.wait(600); c.lift(); b_mic(c, '🎤'); c.bar('Listening… 🔴');
+      await c.wait(900); c.bar('🎤 see you at the meeting'); await c.wait(700); b_mic(c, '🪶'); } },
+  { id: 'hand', icon: '🪶', title: 'Handwriting',
+    how: 'Tap 🪶 at the left of the bar to open the writing pad. Write a word with your finger and pause – it is typed for you. ⌨ ABC (or 🪶 again) goes back.',
+    goal: 'Tap 🪶 and write <em>hi</em>', check: v => /hi/i.test(v),
+    demo: async c => { c.put({ x: 18, y: (BAR - 4) / 2 }); await c.wait(250); c.lift();
       c.trail(true); const x0 = 2.2 * S, y0 = cy(1);
       const pts = [[0,0],[0,60],[0,30],[25,25],[35,35],[35,60],[50,60],[55,25],[55,25],[55,10]];
       c.put({ x: x0, y: y0 });

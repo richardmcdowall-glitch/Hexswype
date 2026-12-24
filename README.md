@@ -7,8 +7,9 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 |---|---|---|
 | Letters | tap | letter |
 | Letters | quick flick up | capital letter |
-| Letters | hold | numbers as on Typewise (e1 t2 y3 i4 r5 g6 u7 f8 h9 n0), ø on o, = on j, ! on c, comma on v, : on b |
-| @ key (left of the left space) | tap / hold | @ / : |
+| Letters | hold | numbers as on Typewise (e1 t2 y3 i4 r5 g6 u7 f8 h9 n0), ø on o, = on j |
+| Letters with small characters (not numbers) | quick taps | letter → double → hold characters: o oo ø · a aa å æ · l ll ( ) · d dd + − · m mm * / · p pp " ' · j jj = |
+| @: key (left of the left space) | quick taps | @ → : |
 | a / p / l / d / m | hold, then slide sideways, release | å æ / " ' / ( ) / + - / * / |
 | . ? ! key (left of Enter, every page) | quick taps | 1 tap . · 2 taps ? · 3 taps ! · 4 taps . again |
 | Letters | slide across 2+ keys | swipe-typed word |
@@ -18,14 +19,15 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | Space | tap | space |
 | Left space (yellow 🖍️) | press and drag | highlight word by word; hold at the screen edge to keep extending (speeds up); release opens the edit menu (a long hold also opens it). Double-tap: highlight mode – the whole keyboard is a trackpad that selects (across = letters, up/down = lines); double-tap again to finish and open the edit menu |
 | Right space (↔) | drag left or right | move the cursor; hold at the screen edge to keep it moving (speeds up). Double-tap: cursor mode – the whole keyboard is a trackpad; double-tap again to finish |
-| Enter | hold | handwriting pad (Google ML Kit, on-device; language model downloads once per language) |
+| Enter | hold | emoji |
 | Calculator | type =sum, e.g. =125*12 or =1500*1,25 | answer in the bar; tap it to replace the sum, or the second option to keep "sum = answer". Works with + - * / × ÷ ^ % and brackets |
 | Edit menu | 📋 ✂️ 📥 🗂️ 🔍 🔠 | copy, cut, paste, clipboard history (last 10), web search, change case (lower → Title → UPPER) |
 | Shift | tap / double tap | next letter capital / caps lock |
 | Suggestion bar | tap a word | swap the swiped word |
-| Suggestion bar, left end | 🎤 | voice typing (English UK or Norwegian, follows EN/NO) |
+| Suggestion bar, left end | 🪶 tap / hold | handwriting pad (Google ML Kit, on-device) / voice typing (follows EN/NO) |
 | Suggestion bar, right end | EN / NO | which language ranks first (both are always active) |
-| 123 key (right of the right space) | tap / hold | 123 page / emoji (on the symbol pages this spot switches ¥?± page / ABC) |
+| 0–9 key (right of the right space) | quick taps / hold | 0, 1 … 9 / number & symbol page (on the symbol pages this spot switches ¥?± page / ABC) |
+| Brackets | ( [ { | close themselves; typing the closing one steps over it; ⌫ on an empty pair removes both |
 
 Swiping passes over o for ø and a for å/æ; the suggestion bar offers the other spelling (for / før).
 
