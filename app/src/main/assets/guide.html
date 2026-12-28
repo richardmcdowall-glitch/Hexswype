@@ -102,11 +102,11 @@
   <details>
     <summary>Quick reference</summary>
     <table>
-      <tr><td>Hold</td><td>o → ø · j → = · a → slide for å æ</td></tr>
-      <tr><td>Quick taps</td><td>o → oo → ø · a → aa → å → æ · j → jj → =</td></tr>
-      <tr><td>Blue . , ? ! &amp; key</td><td>taps: . → , → ? → ! → &amp; (every page) · hold: spell check</td></tr>
+      <tr><td>Hold</td><td>o → ø · a → slide for å æ · any other letter → its capital</td></tr>
+      <tr><td>Quick taps</td><td>o → oo → ø · a → aa → å → æ</td></tr>
+      <tr><td>Blue . , ? ! &amp; key</td><td>taps: . → , → ? → ! → &amp; (every page) · hold: ?</td></tr>
       <tr><td>@: key</td><td>taps: @ → :</td></tr>
-      <tr><td>Colours</td><td>blue = opens another menu (Enter, ( ) ", punctuation) · red border = spell check on hold · yellow = space and calculator</td></tr>
+      <tr><td>Colours</td><td>blue = opens another menu or extra character (Enter, ( ) ", punctuation) · yellow = space and calculator</td></tr>
       <tr><td>()" key</td><td>taps: ( → ) → " · hold: card with quotes, « », # € £ …</td></tr>
       <tr><td>Calculator key</td><td>floating number pad: Type (default, spaces added around the number) or Calc (sum, then Insert)</td></tr>
       <tr><td>Capitals</td><td>flick up on a letter · shift once / twice for caps lock</td></tr>
@@ -134,7 +134,7 @@ function key(name, label, x, y, opts = {}) { KEYS[name] = Object.assign({ name, 
 key('@','@:',off(0),cy(2),{}); key('calc','🖩',off(1),cy(2),{cls:'hl'});
 key('f','f',off(2),cy(2),{}); key('h','h',off(3),cy(2),{});
 key('rspace','↔',off(4),cy(2),{cls:'sp'}); key('mode','()"',off(5),cy(2),{hint:'#€',cls:'menu'});
-[['z',''],['s',''],['d',''],['n',''],['m',''],['j','='],['k','']].forEach(([k,h],c) => key(k,k,full(c),cy(3),{hint:h}));
+[['z',''],['s',''],['d',''],['n',''],['m',''],['j',''],['k','']].forEach(([k,h],c) => key(k,k,full(c),cy(3),{hint:h}));
 [['x',''],['c',''],['v',''],['b','']].forEach(([k,h],c) => key(k,k,off(c),cy(4),{hint:h}));
 key('?','. , ? ! &',off(4),cy(4),{cls:'punct',hint:'✓'}); key('enter','⏎',off(5),cy(4),{cls:'en',hint:'😊'});
 key('shift','⇧',0.25*S,cy(2),{edge:true}); key('del','⌫',6.75*S,cy(2),{edge:true});
@@ -270,17 +270,18 @@ const LESSONS = [
     how: 'Slide across the letters without lifting your finger. The word appears; other guesses wait in the bar – tap one to swap.',
     goal: 'Swipe <em>hello</em>', check: v => /hello/i.test(v),
     demo: async c => { await swipe(c, 'hello', ['h', 'e', 'l', 'o']); } },
-  { id: 'caps', icon: '⬆️', title: 'Capitals with a flick',
-    how: 'Flick up on a letter for a capital. <kbd>⇧</kbd> once for one capital, twice for caps lock.',
-    goal: 'Type <em>Oslo</em> (flick the O)', check: v => /Oslo/.test(v),
+  { id: 'caps', icon: '⬆️', title: 'Capitals',
+    how: 'Flick up on a letter, or hold it, for a capital (o and a keep their ø, å, æ holds). <kbd>⇧</kbd> once for one capital, twice for caps lock.',
+    goal: 'Type <em>Bergen</em> (hold or flick the B)', check: v => /Bergen/.test(v),
     demo: async c => { c.put('o'); c.press('o'); await c.move('o', { x: KEYS.o.x, y: KEYS.o.y - 26 }, 180); const bb = c.bubble('O', 'o'); await c.wait(500); bb.remove(); c.press('o', false); c.lift();
-      for (const k of ['s', 'l', 'o']) await tapKey(c, k, k); c.bar('Oslo'); } },
+      c.bar('flick: O'); await c.wait(400); await holdKey(c, 'b', 'B');
+      for (const k of ['e', 'r', 'g', 'e', 'n']) await tapKey(c, k, k); c.bar('hold: Bergen'); } },
   { id: 'numbers', icon: '🔢', title: 'Numbers with the calculator',
     how: 'Tap the yellow calculator key for a floating number pad. It opens in <b>Type</b> mode: its keys type straight into your text, with a space before and after the number. Switch to <b>Calc</b> mode you work out a sum and tap <b>Insert ⤓</b> to put the answer in. Drag its display to move it; tap outside to close.',
     goal: 'Type <em>2026</em> with the calculator pad', check: v => /2026/.test(v),
     demo: async c => { await tapKey(c, 'calc', '🖩'); c.bar('Type ⌨ · 7 8 9 ÷ · 4 5 6 × · 1 2 3 − · 0 , ⌫ ='); await c.wait(1300); c.bar('2026'); } },
   { id: 'norsk', icon: '🇳🇴', title: 'Æ, Ø and Å',
-    how: 'Hold <kbd>o</kbd> for ø, or tap it quickly: o → oo → ø. Hold <kbd>a</kbd> and slide to pick å or æ, or tap: a → aa → å → æ. <kbd>j</kbd> works the same way: j → jj → =.',
+    how: 'Hold <kbd>o</kbd> for ø, or tap it quickly: o → oo → ø. Hold <kbd>a</kbd> and slide to pick å or æ, or tap: a → aa → å → æ.',
     goal: 'Type <em>blåbær</em>', check: v => /blåbær/i.test(v),
     demo: async c => { c.lang('NO'); await choose(c, 'a', ['å', 'æ'], 0); await choose(c, 'a', ['å', 'æ'], 1);
       for (const t of ['o', 'oo', 'ø']) await tapKey(c, 'o', t); c.bar('blåbær  ·  ø'); } },
@@ -290,7 +291,7 @@ const LESSONS = [
     demo: async c => { for (const t of ['.', ',', '?', '!', '&']) await tapKey(c, '?', t); for (const t of ['@', ':']) await tapKey(c, '@', t);
       for (const t of ['(', ')', '"']) await tapKey(c, 'mode', t); } },
   { id: 'check', icon: '✓', title: 'Spell check',
-    how: 'Hold the red-edged <kbd>. , ? ! &amp;</kbd> key. HexSwipe steps through possible mistakes – unknown words, repeated words, its/it\'s, then/than, og/å, de/dem, spacing and missing capitals – and highlights each one in your text. Tap the blue fix, <b>Skip</b>, or <b>+ My word</b>. Where ⏎ sends a message, HexSwipe checks first; press ⏎ again to send anyway.',
+    how: 'Hold <kbd>↔</kbd> and tap <b>✓ Check</b>. HexSwipe steps through possible mistakes – unknown words, repeated words, its/it\'s, then/than, og/å, de/dem, spacing and missing capitals – and highlights each one in your text. Tap the blue fix, <b>Skip</b>, or <b>+ My word</b>. Where ⏎ sends a message, HexSwipe checks first; press ⏎ again to send anyway.',
     goal: 'Fix this text with the check', prefill: 'Thanks for the the report.its great', check: (v, t) => t.touched && !/the the/i.test(v) && /It/.test(v),
     demo: async c => { await holdKey(c, '?', '✓'); c.bar('✕ repeated word  ·  Skip 1/3  ·  Done', true); await c.wait(1200); } },
   { id: 'delete', icon: '⌫', title: 'Delete by dragging',
@@ -317,9 +318,9 @@ const LESSONS = [
       c.put({ x: 3.5 * S, y: cy(2) }); await c.move({ x: 3.5 * S, y: cy(2) }, { x: 2 * S, y: cy(1) }, 600);
       await c.move({ x: 2 * S, y: cy(1) }, { x: 5 * S, y: cy(3) }, 700); c.lift(); } },
   { id: 'calc', icon: '🧮', title: 'Pocket calculator',
-    how: 'Anywhere in your text, type <kbd>=</kbd> (hold <kbd>j</kbd>) and a sum – the calculator pad in Type mode gives you the numbers and + − × ÷. Tap the blue answer in the bar.',
+    how: 'Anywhere in your text, type <kbd>=</kbd> and a sum – the calculator pad in Type mode gives you the numbers, + − × ÷ and =. Tap the blue answer in the bar.',
     goal: 'Work out <em>=125*12</em> and tap the answer', check: v => /1500/.test(v),
-    demo: async c => { await holdKey(c, 'j', '='); await tapKey(c, 'calc', '🖩'); c.bar('=125×12'); await c.wait(700);
+    demo: async c => { await tapKey(c, 'calc', '🖩'); c.bar('=125×12'); await c.wait(700);
       c.bar('= 1500', true); await c.wait(600); } },
   { id: 'emoji', icon: '😊', title: 'Emoji',
     how: 'Hold <kbd>⏎</kbd> for emoji. Your recent emoji come first; tabs along the bottom change page.',

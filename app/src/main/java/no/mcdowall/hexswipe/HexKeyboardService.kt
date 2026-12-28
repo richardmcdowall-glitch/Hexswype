@@ -835,7 +835,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         return (before + after) to (cursor - before.length)
     }
 
-    override fun onProofread() {
+    private fun onProofread() {
         if (proof != null) { stopProof(); return }
         startProofread(beforeSend = false)
     }

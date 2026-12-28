@@ -36,7 +36,6 @@ interface KeyboardActions {
     fun onEditMenu()                       // hold ↔: copy, cut, paste, clipboard, search, case
     fun onCalcType(text: String)           // calculator: type into the text (a space goes before the first entry)
     fun onCalcClosed()                     // calculator closed: a space goes after what it typed
-    fun onProofread()                      // hold the red , . ? ! key: spell check
     fun onMenu(id: String)
     fun onSpaceDoubleTap()                 // double-tap ↔: cursor (trackpad) mode on
     fun onPadMove(dx: Int, dy: Int)        // trackpad mode: letters across, lines up/down
@@ -124,7 +123,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private val cAccent = Color.rgb(120, 160, 255)
     private val cCalc = Color.rgb(222, 184, 48)           // yellow: space bars, = on the calculator
     private val cMenu = Color.rgb(30, 98, 168)            // blue: Enter, ( ) " and punctuation – keys that open another menu
-    private val cBorder = Color.rgb(214, 52, 52)          // red border: punctuation key (hold = spell check)
+    private val cBorder = Color.rgb(214, 52, 52)          // red border: punctuation key
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val cOnYellow = Color.rgb(40, 36, 20)
     private val cSplitTop = Color.rgb(80, 80, 84)
@@ -1103,10 +1102,16 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private fun fireLongPress() {
         val k = downKey ?: return
         if (mode != Mode.KEY) return
+        if (k.type == KType.LETTER && k.hold == null) {
+            // plain letters: hold for the capital
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            actions.onText(k.label.uppercase(), fromFlick = true)
+            mode = Mode.DONE
+            return
+        }
         val h = k.hold ?: return
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         if (k.type == KType.MODE) { floatCard = 2; mode = Mode.DONE; return }
-        if (k.label == HexLayout.PUNCT_CYCLE_KEY) { actions.onProofread(); mode = Mode.DONE; return }
         if (k.alts.isEmpty()) {
             actions.onText(h)
             mode = Mode.DONE
