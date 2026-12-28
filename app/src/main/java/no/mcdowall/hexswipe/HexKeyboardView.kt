@@ -758,7 +758,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private fun drawCalcIcon(canvas: Canvas, cx: Float, cy: Float) {
         val w = 0.30f * u; val h = 0.40f * u
         val l = cx - w / 2; val t = cy - h / 2
-        iconPaint.color = Color.rgb(244, 226, 160)      // soft cream body, not stark white
+        iconPaint.color = Color.rgb(190, 190, 194)      // light grey body
         iconRect.set(l, t, l + w, t + h)
         canvas.drawRoundRect(iconRect, 0.04f * u, 0.04f * u, iconPaint)
         iconPaint.color = cOnYellow
