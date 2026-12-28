@@ -121,7 +121,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private val cKey = Color.rgb(58, 58, 60)
     private val cKeyPressed = Color.rgb(62, 84, 128)      // light blue tint
     private val cAccent = Color.rgb(120, 160, 255)
-    private val cCalc = Color.rgb(222, 184, 48)           // yellow: space bars, = on the calculator
+    private val cCalc = Color.rgb(236, 214, 132)           // yellow: space bars, = on the calculator
     private val cMenu = Color.rgb(98, 98, 104)            // lighter grey: Enter, ( ) " and punctuation – keys with something extra on hold
     private val cSelected = Color.rgb(30, 98, 168)        // blue: caps lock, chosen item in a hold menu
     private val cOnYellow = Color.rgb(40, 36, 20)
@@ -754,23 +754,22 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val iconRect = RectF()
 
-    /** A small drawn calculator: white body, display strip and a 3×4 grid of buttons. */
+    /** A small calculator drawn as a dark outline: body, display and a 3×4 grid of button dots. */
     private fun drawCalcIcon(canvas: Canvas, cx: Float, cy: Float) {
         val w = 0.30f * u; val h = 0.40f * u
         val l = cx - w / 2; val t = cy - h / 2
-        iconPaint.color = Color.rgb(190, 190, 194)      // light grey body
+        iconPaint.color = cOnYellow
+        iconPaint.style = Paint.Style.STROKE
+        iconPaint.strokeWidth = 0.025f * u
         iconRect.set(l, t, l + w, t + h)
         canvas.drawRoundRect(iconRect, 0.04f * u, 0.04f * u, iconPaint)
-        iconPaint.color = cOnYellow
-        val pad = 0.035f * u
-        iconRect.set(l + pad, t + pad, l + w - pad, t + 0.12f * u)
-        canvas.drawRoundRect(iconRect, 0.015f * u, 0.015f * u, iconPaint)
-        val gx = (w - 2 * pad) / 3; val gy = (h - 0.12f * u - 2 * pad) / 4
-        val b = 0.022f * u
+        val pad = 0.05f * u
+        iconRect.set(l + pad, t + pad, l + w - pad, t + 0.13f * u)
+        canvas.drawRoundRect(iconRect, 0.012f * u, 0.012f * u, iconPaint)
+        iconPaint.style = Paint.Style.FILL
+        val gx = (w - 2 * pad) / 3; val gy = (h - 0.13f * u - 1.6f * pad) / 4
         for (r in 0 until 4) for (c in 0 until 3) {
-            val bx = l + pad + gx * (c + 0.5f); val by = t + 0.12f * u + pad * 0.6f + gy * (r + 0.5f)
-            iconRect.set(bx - b, by - b, bx + b, by + b)
-            canvas.drawRoundRect(iconRect, 0.008f * u, 0.008f * u, iconPaint)
+            canvas.drawCircle(l + pad + gx * (c + 0.5f), t + 0.13f * u + 0.4f * pad + gy * (r + 0.5f), 0.016f * u, iconPaint)
         }
     }
 
