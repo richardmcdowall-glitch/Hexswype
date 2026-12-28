@@ -122,9 +122,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private val cKeyPressed = Color.rgb(62, 84, 128)      // light blue tint
     private val cAccent = Color.rgb(120, 160, 255)
     private val cCalc = Color.rgb(222, 184, 48)           // yellow: space bars, = on the calculator
-    private val cMenu = Color.rgb(30, 98, 168)            // blue: Enter, ( ) " and punctuation – keys that open another menu
-    private val cBorder = Color.rgb(214, 52, 52)          // red border: punctuation key
-    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val cMenu = Color.rgb(30, 98, 168)            // blue: Enter, ( ) " and punctuation – keys with something extra on hold
     private val cOnYellow = Color.rgb(40, 36, 20)
     private val cSplitTop = Color.rgb(80, 80, 84)
     private val cEnter = cMenu
@@ -790,13 +788,6 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 else -> cKey
             }
             canvas.drawPath(hexPath, hexPaint)
-            if (k.label == HexLayout.PUNCT_CYCLE_KEY) {
-                borderPaint.color = cBorder
-                borderPaint.strokeWidth = 0.06f * u
-                hex(cx, cy, HexLayout.R * u * 0.95f - 0.03f * u)
-                canvas.drawPath(hexPath, borderPaint)
-                hex(cx, cy, HexLayout.R * u * 0.95f)
-            }
             if (k.type == KType.SPLIT || k.type == KType.MODE2) {
                 canvas.save()
                 canvas.clipRect(cx - u, cy - u, cx + u, cy)

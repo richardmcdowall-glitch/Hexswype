@@ -11,7 +11,7 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | o / a | quick taps | o → oo → ø · a → aa → å → æ |
 | @: key (far left of the middle row) | quick taps | @ → : |
 | a | hold, then slide sideways, release | å / æ |
-| Blue . , ? ! & key with red border (left of Enter, every page) | quick taps / hold | . → , → ? → ! → & / ? |
+| Blue . , ? ! & key (left of Enter, every page) | quick taps / hold | . → , → ? → ! → & / ? |
 | Letters | slide across 2+ keys | swipe-typed word |
 | Delete key | tap | delete one letter (straight after an autocorrection: undo it) |
 | Delete key | press and drag left | delete letters live, faster the further you go; drag back right in the same stroke to put them back |
