@@ -45,7 +45,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     private var restoreText: String? = null
 
     // one dictionary holding both languages, plus swipe decoder and corrector built on it
-    private class LangData(val lex: Lexicon, val decoder: SwipeDecoder, val corrector: Corrector, val proof: Proofreader)
+    private class LangData(val lex: Lexicon, val decoder: SwipeDecoder, val corrector: Corrector, val proof: Proofreader?)
     @Volatile private var data: LangData? = null
     private val loader = Executors.newSingleThreadExecutor()
     private val worker = Executors.newSingleThreadExecutor()
@@ -136,7 +136,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             for ((w, c) in usageCopy) lex.boost[w] = boostFor(c)
             val corrector = Corrector(lex, pos)
             val d = LangData(lex, SwipeDecoder(lex, pos), corrector,
-                Proofreader(lex, corrector) { w -> synchronized(learned) { w in learned } })
+                runCatching { Proofreader(lex, corrector) { w -> synchronized(learned) { w in learned } } }.getOrNull())
             main.post { if (norwegian == primaryNo) { data = d; fixCache = null } }
         }
     }
@@ -845,7 +845,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         val d = data ?: return false
         commitComposing()
         val (text, base) = fieldText() ?: return false
-        val issues = d.proof.check(text, norwegian)
+        val issues = runCatching { d.proof?.check(text, norwegian) }.getOrNull() ?: emptyList()
         if (issues.isEmpty()) {
             if (!beforeSend) flash(if (norwegian) "✓ Ingen feil funnet" else "✓ No problems found")
             return false
@@ -863,7 +863,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         val run = proof ?: return
         val d = data ?: return stopProof()
         val (text, _) = fieldText() ?: return stopProof()
-        val next = d.proof.check(text, norwegian).firstOrNull { it.start >= run.from }
+        val next = (runCatching { d.proof?.check(text, norwegian) }.getOrNull() ?: emptyList()).firstOrNull { it.start >= run.from }
         if (next == null) {
             stopProof()
             flash(if (sendAnyway) (if (norwegian) "✓ Ferdig – ⏎ sender" else "✓ All checked – ⏎ sends")

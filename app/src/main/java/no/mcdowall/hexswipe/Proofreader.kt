@@ -18,28 +18,28 @@ class Proofreader(
 ) {
     private class Rule(val re: Regex, val group: Int, val fix: String, val what: String)
 
-    // (?U) makes \b treat æ ø å as letters
-    private fun ci(p: String) = Regex("(?U)$p", RegexOption.IGNORE_CASE)
+    //  makes \b treat æ ø å as letters
+    private fun ci(p: String) = Regex("$p", RegexOption.IGNORE_CASE)
 
     private val english = listOf(
-        Rule(ci("\\b(your)\\s+(welcome|not|going|right|wrong|so|very|being|doing|kidding|sure)\\b"), 1, "you're", "your → you're"),
-        Rule(ci("\\b(its)\\s+(a|been|not|going|very|so|too|just|ok|okay|fine|time|about|getting|raining|over)\\b"), 1, "it's", "its → it's"),
-        Rule(ci("\\b(it's)\\s+(own)\\b"), 1, "its", "it's → its"),
-        Rule(ci("\\b(?:more|less|better|worse|rather|bigger|smaller|faster|slower|older|younger|larger|higher|lower|longer|shorter|easier|harder|other)\\s+(then)\\b"), 1, "than", "then → than"),
-        Rule(ci("\\b(there)\\s+(own|car|cars|house|home|kids|children|friends|family|parents|job|names?)\\b"), 1, "their", "there → their"),
-        Rule(ci("\\b(their|they're)\\s+(is|are|was|were)\\b"), 1, "there", "→ there"),
-        Rule(ci("\\b(?:could|would|should|must|might)\\s+(of)\\b"), 1, "have", "of → have"),
-        Rule(ci("\\b(?:turn|switch|take|log|sign|kick|drop|show)\\s+(of)\\b"), 1, "off", "of → off"),
-        Rule(ci("\\b(loose)\\s+(weight|my|your|his|her|the)\\b"), 1, "lose", "loose → lose"),
-        Rule(ci("\\b(alot)\\b"), 1, "a lot", "alot → a lot")
+        Rule(ci("(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))(your)\\s+(welcome|not|going|right|wrong|so|very|being|doing|kidding|sure)(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))"), 1, "you're", "your → you're"),
+        Rule(ci("(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))(its)\\s+(a|been|not|going|very|so|too|just|ok|okay|fine|time|about|getting|raining|over)(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))"), 1, "it's", "its → it's"),
+        Rule(ci("(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))(it's)\\s+(own)(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))"), 1, "its", "it's → its"),
+        Rule(ci("(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))(?:more|less|better|worse|rather|bigger|smaller|faster|slower|older|younger|larger|higher|lower|longer|shorter|easier|harder|other)\\s+(then)(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))"), 1, "than", "then → than"),
+        Rule(ci("(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))(there)\\s+(own|car|cars|house|home|kids|children|friends|family|parents|job|names?)(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))"), 1, "their", "there → their"),
+        Rule(ci("(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))(their|they're)\\s+(is|are|was|were)(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))"), 1, "there", "→ there"),
+        Rule(ci("(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))(?:could|would|should|must|might)\\s+(of)(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))"), 1, "have", "of → have"),
+        Rule(ci("(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))(?:turn|switch|take|log|sign|kick|drop|show)\\s+(of)(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))"), 1, "off", "of → off"),
+        Rule(ci("(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))(loose)\\s+(weight|my|your|his|her|the)(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))"), 1, "lose", "loose → lose"),
+        Rule(ci("(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))(alot)(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))"), 1, "a lot", "alot → a lot")
     )
 
     private val norwegian = listOf(
-        Rule(ci("\\b(?:prøve|prøver|prøvde|begynne|begynner|begynte|slutte|slutter|sluttet|glemme|glemte|huske|husk|husket|pleier|pleide|klarer|klarte|liker|likte|elsker|hater|ønsker|håper|for|uten|ved)\\s+(og)\\s+(?:\\p{L}+e|gå|stå|forstå|se|ha|få|bo|nå|slå|tro|bli|si|ta)\\b"), 1, "å", "og → å"),
-        Rule(ci("\\b(imorgen|igår|idag|ikveld|ifjor)\\b"), 1, "", "skrives i to ord"),
-        Rule(ci("\\b(?:til|med|for|av|om|hos|fra|mot|etter|blant)\\s+(de)\\b(?!\\s+(?:som|andre|fleste|to|tre|fire|nye|gamle|beste|store|små|siste|første|neste|samme|her|der))"), 1, "dem", "de → dem"),
-        Rule(Regex("(?U)(?:^|[.!?]\\s+)(Dem|dem)\\s+(?:er|har|kan|skal|vil|var|hadde|må|blir|kommer|sier)\\b"), 1, "De", "dem → de"),
-        Rule(ci("\\b(når)\\s+(?:jeg|du|han|hun|vi|de|det|man)\\s+(?:var|hadde|kom|gikk|bodde|fikk|ble|traff|flyttet)\\b"), 1, "da", "når → da (past)")
+        Rule(ci("(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))(?:prøve|prøver|prøvde|begynne|begynner|begynte|slutte|slutter|sluttet|glemme|glemte|huske|husk|husket|pleier|pleide|klarer|klarte|liker|likte|elsker|hater|ønsker|håper|for|uten|ved)\\s+(og)\\s+(?:\\p{L}+e|gå|stå|forstå|se|ha|få|bo|nå|slå|tro|bli|si|ta)(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))"), 1, "å", "og → å"),
+        Rule(ci("(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))(imorgen|igår|idag|ikveld|ifjor)(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))"), 1, "", "skrives i to ord"),
+        Rule(ci("(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))(?:til|med|for|av|om|hos|fra|mot|etter|blant)\\s+(de)(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))(?!\\s+(?:som|andre|fleste|to|tre|fire|nye|gamle|beste|store|små|siste|første|neste|samme|her|der))"), 1, "dem", "de → dem"),
+        Rule(Regex("(?:^|[.!?]\\s+)(Dem|dem)\\s+(?:er|har|kan|skal|vil|var|hadde|må|blir|kommer|sier)(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))"), 1, "De", "dem → de"),
+        Rule(ci("(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))(når)\\s+(?:jeg|du|han|hun|vi|de|det|man)\\s+(?:var|hadde|kom|gikk|bodde|fikk|ble|traff|flyttet)(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))"), 1, "da", "når → da (past)")
     )
 
     private val wordRe = Regex("\\p{L}+(?:'\\p{L}+)*")
@@ -69,7 +69,7 @@ class Proofreader(
         }
 
         // the same word twice
-        for (m in Regex("(?U)\\b(\\p{L}+)(\\s+)(\\1)\\b", RegexOption.IGNORE_CASE).findAll(text)) {
+        for (m in Regex("(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))(\\p{L}+)(\\s+)(\\1)(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))", RegexOption.IGNORE_CASE).findAll(text)) {
             val w = m.groupValues[1].lowercase()
             if (w == "had" || w == "that") continue
             val g2 = m.groups[2]!!.range
@@ -114,7 +114,7 @@ class Proofreader(
             }
         }
         if (!norwegian) {
-            for (m in Regex("(?U)\\bi(?='(?:m|ll|ve|d)\\b|\\b)").findAll(text)) {
+            for (m in Regex("(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))i(?='(?:m|ll|ve|d)(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))|(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}])))").findAll(text)) {
                 if (m.range.first > 0 && text[m.range.first - 1] in "'-") continue
                 out += Issue(m.range.first, m.range.first + 1, "Capital I", "I")
             }
