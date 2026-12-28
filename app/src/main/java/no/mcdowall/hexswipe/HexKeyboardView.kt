@@ -988,7 +988,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         mode = if (k.type == KType.DELETE) Mode.DELETE else Mode.KEY
         if (k.type == KType.SPACE) uiHandler.postDelayed(spaceHold, holdMs + 100L)
         if (k.type == KType.ENTER) uiHandler.postDelayed(enterHold, holdMs + 100L)
-        if (k.type == KType.LETTER || k.type == KType.CHAR || k.type == KType.SPLIT || k.type == KType.MODE) {
+        if (k.type == KType.LETTER || k.type == KType.CHAR || k.type == KType.SPLIT || k.type == KType.MODE || k.type == KType.CALC) {
             uiHandler.postDelayed(longPress, holdMs)
         }
         invalidate()
@@ -1092,6 +1092,15 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private fun fireLongPress() {
         val k = downKey ?: return
         if (mode != Mode.KEY) return
+        if (k.type == KType.CALC) {
+            // hold: the calculator itself (a tap opens the number pad in Type mode)
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            floatCard = 1
+            calcTyping = false
+            invalidate()
+            mode = Mode.DONE
+            return
+        }
         if (k.type == KType.LETTER && k.hold == null) {
             // plain letters: hold for the capital
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)

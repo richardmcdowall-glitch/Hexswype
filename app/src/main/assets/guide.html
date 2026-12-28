@@ -108,7 +108,7 @@
       <tr><td>@: key</td><td>taps: @ → :</td></tr>
       <tr><td>Colours</td><td>lighter grey = something extra on hold (Enter, ( ) ", punctuation) · yellow = space and calculator</td></tr>
       <tr><td>()" key</td><td>taps: ( → ) → " · hold: card with quotes, « », # € £ …</td></tr>
-      <tr><td>Calculator key</td><td>floating number pad: Type (default, spaces added around the number) or Calc (sum, then Insert)</td></tr>
+      <tr><td>Calculator key</td><td>tap: number pad that types into your text (spaces added around the number) · hold: calculator (sum, then Insert)</td></tr>
       <tr><td>Capitals</td><td>flick up on a letter · shift once / twice for caps lock</td></tr>
       <tr><td>Delete</td><td>tap = one letter · drag left = wipe, back right = undo · drag up = restore</td></tr>
       <tr><td>↔ space</td><td>drag = move cursor (hold at the edge to keep going) · hold = edit menu · double-tap = cursor mode (trackpad)</td></tr>
@@ -277,7 +277,7 @@ const LESSONS = [
       c.bar('flick: O'); await c.wait(400); await holdKey(c, 'b', 'B');
       for (const k of ['e', 'r', 'g', 'e', 'n']) await tapKey(c, k, k); c.bar('hold: Bergen'); } },
   { id: 'numbers', icon: '🔢', title: 'Numbers with the calculator',
-    how: 'Tap the yellow calculator key for a floating number pad. It opens in <b>Type</b> mode: its keys type straight into your text, with a space before and after the number. Switch to <b>Calc</b> mode you work out a sum and tap <b>Insert ⤓</b> to put the answer in. Drag its display to move it; tap outside to close.',
+    how: 'Tap the yellow calculator key for a floating number pad that types straight into your text, with a space before and after the number. Hold the key instead for the calculator: work out a sum and tap <b>Insert ⤓</b> to put the answer in. Drag its display to move it; tap outside to close.',
     goal: 'Type <em>2026</em> with the calculator pad', check: v => /2026/.test(v),
     demo: async c => { await tapKey(c, 'calc', '🖩'); c.bar('Type ⌨ · 7 8 9 ÷ · 4 5 6 × · 1 2 3 − · 0 , ⌫ ='); await c.wait(1300); c.bar('2026'); } },
   { id: 'norsk', icon: '🇳🇴', title: 'Æ, Ø and Å',

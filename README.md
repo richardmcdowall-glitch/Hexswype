@@ -18,7 +18,7 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | Delete key | drag up | restore the last deleted text |
 | Space (yellow) | tap | space |
 | Colours | | lighter grey keys have something extra on hold (( ) " card, ? on the punctuation key, emoji on Enter – Enter shows a small 😊); yellow = space and calculator |
-| Calculator key (yellow) | tap | floating calculator: opens in Type mode, which types digits and + − × ÷ into your text with a space before and after; Calc mode works out a sum, then Insert ⤓. Drag the display to move it |
+| Calculator key (yellow) | tap / hold | tap: floating number pad that types digits and + − × ÷ into your text with a space before and after · hold: calculator mode, which works out a sum, then Insert ⤓. Drag the display to move it |
 | Right space (↔) | drag left or right | move the cursor; hold at the screen edge to keep it moving (speeds up). Hold: edit menu. Double-tap: cursor mode – the whole keyboard is a trackpad; double-tap again to finish |
 | Enter | hold | emoji |
 | Calculator | type =sum, e.g. =125*12 or =1500*1,25 | answer in the bar; tap it to replace the sum, or the second option to keep "sum = answer". Works with + - * / × ÷ ^ % and brackets |
