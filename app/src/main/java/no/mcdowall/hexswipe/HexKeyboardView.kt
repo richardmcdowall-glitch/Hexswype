@@ -34,7 +34,8 @@ interface KeyboardActions {
     fun onRestorePreview(): String?
     fun onRestore()
     fun onEditMenu()                       // hold ↔: copy, cut, paste, clipboard, search, case
-    fun onCalcInsert(text: String)         // calculator: put the answer into the text
+    fun onCalcType(text: String)           // calculator: type into the text (a space goes before the first entry)
+    fun onCalcClosed()                     // calculator closed: a space goes after what it typed
     fun onProofread()                      // hold the red , . ? ! key: spell check
     fun onMenu(id: String)
     fun onSpaceDoubleTap()                 // double-tap ↔: cursor (trackpad) mode on
@@ -86,7 +87,11 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     var padMode = 0                                // 0 off, 1 cursor mode (double-tap ↔)
         set(v) { field = v; invalidate() }
     var floatCard = 0                              // 0 none, 1 calculator (🧮), 2 symbols (hold 0–9)
-        set(v) { field = v; floatTarget = null; invalidate() }
+        set(v) {
+            if (field == 1 && v != 1) actions.onCalcClosed()
+            if (v == 1 && field != 1) { calcTyping = true; calcExpr = "" }   // opens in Type mode
+            field = v; floatTarget = null; invalidate()
+        }
     var holdMs = 250L                              // long-press delay (set in the app; space/Enter +100 ms)
     var handwriting = false                        // writing pad instead of keys
         set(v) { field = v; clearInk() }
@@ -117,11 +122,11 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private val cKey = Color.rgb(58, 58, 60)
     private val cKeyPressed = Color.rgb(62, 84, 128)      // light blue tint
     private val cAccent = Color.rgb(120, 160, 255)
-    private val cCalc = Color.rgb(222, 184, 48)           // 🧮 calculator key (yellow)
-    private val cSpace = Color.rgb(110, 110, 112)
+    private val cCalc = Color.rgb(222, 184, 48)           // yellow: space bars, = on the calculator
+    private val cMenu = Color.rgb(36, 132, 204)           // blue: keys whose hold or tap opens another menu
+    private val cOnYellow = Color.rgb(40, 36, 20)
     private val cSplitTop = Color.rgb(80, 80, 84)
     private val cEnter = Color.rgb(74, 108, 247)
-    private val cRed = Color.rgb(196, 58, 58)            // , . ? ! key: punctuation + spell check
 
     // ---- touch state ----
     private enum class Mode { NONE, KEY, SWIPE, SPACE_DRAG, DELETE, DELETE_DRAG, DONE, BAR, CHOOSER, EMOJI, PANEL, INK, PAD, FLOAT }
@@ -158,7 +163,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     // ---- floating cards ----
     private var floatTarget: PanelButton? = null
     private var calcExpr = ""                     // the sum being built (calculator mode)
-    private var calcTyping = false                // Type mode: keys go straight into the text
+    private var calcTyping = true                 // Type mode: keys go straight into the text
     private var calcShift = 0f                    // sideways position after dragging the display (px)
     private var dragFromX = 0f
     private var dragFromShift = 0f
@@ -482,7 +487,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             id == "mode" -> { calcTyping = !calcTyping; invalidate() }
             id == "insert" -> {
                 val out = calcResult() ?: calcExpr
-                if (out.isNotEmpty()) actions.onCalcInsert(out)
+                if (out.isNotEmpty()) actions.onCalcType(out)
                 calcExpr = ""
                 floatCard = 0
             }
@@ -490,9 +495,9 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 // Type mode: straight into the text
                 "⌫" -> actions.onDeleteTap()
                 "␣" -> actions.onSpace()
-                "( )" -> actions.onText("(")
-                "−" -> actions.onText("-")
-                else -> actions.onText(id)
+                "( )" -> actions.onCalcType("(")
+                "−" -> actions.onCalcType("-")
+                else -> actions.onCalcType(id)
             }
             else -> {
                 // Calc mode: build the sum
@@ -747,6 +752,29 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         hexPath.close()
     }
 
+    private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val iconRect = RectF()
+
+    /** A small drawn calculator: white body, display strip and a 3×4 grid of buttons. */
+    private fun drawCalcIcon(canvas: Canvas, cx: Float, cy: Float) {
+        val w = 0.30f * u; val h = 0.40f * u
+        val l = cx - w / 2; val t = cy - h / 2
+        iconPaint.color = Color.WHITE
+        iconRect.set(l, t, l + w, t + h)
+        canvas.drawRoundRect(iconRect, 0.04f * u, 0.04f * u, iconPaint)
+        iconPaint.color = cMenu
+        val pad = 0.035f * u
+        iconRect.set(l + pad, t + pad, l + w - pad, t + 0.12f * u)
+        canvas.drawRoundRect(iconRect, 0.015f * u, 0.015f * u, iconPaint)
+        val gx = (w - 2 * pad) / 3; val gy = (h - 0.12f * u - 2 * pad) / 4
+        val b = 0.022f * u
+        for (r in 0 until 4) for (c in 0 until 3) {
+            val bx = l + pad + gx * (c + 0.5f); val by = t + 0.12f * u + pad * 0.6f + gy * (r + 0.5f)
+            iconRect.set(bx - b, by - b, bx + b, by + b)
+            canvas.drawRoundRect(iconRect, 0.008f * u, 0.008f * u, iconPaint)
+        }
+    }
+
     private fun drawKey(canvas: Canvas, k: Key) {
         val cx = px(k.cx)
         val cy = py(k.cy)
@@ -756,9 +784,8 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             hexPaint.color = when {
                 k.type == KType.ENTER -> cEnter
                 isPressed -> cKeyPressed
-                k.type == KType.CALC -> cCalc
-                k.label == HexLayout.PUNCT_CYCLE_KEY -> cRed
-                k.type == KType.SPACE -> cSpace
+                k.type == KType.CALC || k.type == KType.MODE || k.label == HexLayout.PUNCT_CYCLE_KEY -> cMenu
+                k.type == KType.SPACE -> cCalc
                 else -> cKey
             }
             canvas.drawPath(hexPath, hexPaint)
@@ -841,14 +868,17 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             KType.SPACE -> {
                 textPaint.textSize = 0.36f * u
                 val mid = cy - (textPaint.descent() + textPaint.ascent()) / 2
+                textPaint.color = cOnYellow
+                val grey = smallPaint.color
+                smallPaint.color = cOnYellow
                 canvas.drawText("↔", cx, mid - 0.08f * u, textPaint)       // drag to move the cursor
                 canvas.drawText(languageLabel, cx, cy + 0.27f * u, smallPaint)
+                smallPaint.color = grey
+                textPaint.color = Color.WHITE
                 textPaint.textSize = letterSize
             }
             KType.CALC -> {
-                textPaint.textSize = 0.36f * u
-                canvas.drawText("🧮", cx, cy - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
-                textPaint.textSize = letterSize
+                drawCalcIcon(canvas, cx, cy)
             }
         }
     }

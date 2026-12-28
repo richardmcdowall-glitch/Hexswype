@@ -72,8 +72,8 @@ object HexLayout {
         k += letter("l", fullX(5), 1)
         k += letter("p", fullX(6), 1)
         // Row 2: [&@:] [🧮] f h [↔ space] [()"]   + shift / delete in the edge gaps
-        k += Key(KType.CHAR, AT_CYCLE_KEY, offX(0), cy(2))          // taps: & then @ then :
-        k += Key(KType.CALC, "🧮", offX(1), cy(2))                    // floating calculator
+        k += Key(KType.CHAR, AT_CYCLE_KEY, offX(0), cy(2))          // taps: @ then :
+        k += Key(KType.CALC, "calc", offX(1), cy(2))                    // floating calculator
         k += letter("f", offX(2), 2)
         k += letter("h", offX(3), 2)
         k += Key(KType.SPACE, "", offX(4), cy(2))
@@ -107,8 +107,8 @@ object HexLayout {
     /** Red punctuation key (left of Enter on every page): taps cycle , → . → ? → !, hold = spell check. */
     private fun punctKey() = Key(KType.CHAR, PUNCT_CYCLE_KEY, offX(4), cy(4), hold = "✓")
 
-    const val PUNCT_CYCLE_KEY = ",.?!"
-    const val AT_CYCLE_KEY = "&@:"
+    const val PUNCT_CYCLE_KEY = ".,?!&"
+    const val AT_CYCLE_KEY = "@:"
     const val BRACKET_KEY = "()\""
 
     /**
@@ -116,8 +116,8 @@ object HexLayout {
      * Letters with hold characters: letter, double letter, then the hold characters.
      */
     fun tapCycle(k: Key): List<String>? = when {
-        k.label == PUNCT_CYCLE_KEY -> listOf(",", ".", "?", "!")
-        k.label == AT_CYCLE_KEY -> listOf("&", "@", ":")
+        k.label == PUNCT_CYCLE_KEY -> listOf(".", ",", "?", "!", "&")
+        k.label == AT_CYCLE_KEY -> listOf("@", ":")
         k.label == BRACKET_KEY -> listOf("(", ")", "\"")
         k.type == KType.LETTER && k.hold != null ->
             listOf(k.label, k.label + k.label, k.hold) + k.alts

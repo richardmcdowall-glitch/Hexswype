@@ -468,7 +468,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             cycIndex = (cycIndex + 1) % items.size
             var t = items[cycIndex]
             if (cycAllCaps) t = t.uppercase() else if (cycUpper) t = t.replaceFirstChar { it.uppercaseChar() }
-            if (cycSpace) t += " "
+            if (cycSpace) t = if (t == "&") " & " else "$t "
             ic.beginBatchEdit()
             ic.deleteSurroundingText(cycTail.length, cycAfter.length)
             ic.commitText(t, 1)
@@ -964,13 +964,30 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         view.menuPage = 1
     }
 
-    /** 🧮 Insert: the answer (or the sum) goes into the text. */
-    override fun onCalcInsert(text: String) {
+    // 🧮 calculator: numbers it types get a space before and after
+    private var calcTyped = false
+
+    override fun onCalcType(text: String) {
         val ic = currentInputConnection ?: return
-        commitComposing()
-        lastCorrection = null
-        spaceJustTyped = false
-        ic.commitText(text, 1)
+        if (!calcTyped) {
+            commitComposing()
+            val b = ic.getTextBeforeCursor(1, 0)
+            if (!b.isNullOrEmpty() && !b[0].isWhitespace() && b[0] !in "([{\"'") ic.commitText(" ", 1)
+            calcTyped = true
+        }
+        onText(text)
+    }
+
+    override fun onCalcClosed() {
+        if (!calcTyped) return
+        calcTyped = false
+        val ic = currentInputConnection ?: return
+        val b = ic.getTextBeforeCursor(1, 0)
+        val a = ic.getTextAfterCursor(1, 0)
+        if (!b.isNullOrEmpty() && !b[0].isWhitespace() && (a.isNullOrEmpty() || !(a[0].isWhitespace() || a[0] in ".,!?;:)]}\""))) {
+            ic.commitText(" ", 1)
+            spaceJustTyped = true      // so a following . or , still tucks in after the number
+        }
         updateAutoCaps()
     }
 
