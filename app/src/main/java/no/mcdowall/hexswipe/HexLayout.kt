@@ -11,7 +11,8 @@ enum class KType {
     DELETE,
     ENTER,
     SPLIT,       // two halves: tap top half = top, bottom half = bottom, hold = hold
-    MODE,        // letters page: tap = 123 page, hold = emoji
+    CALC,        // letters page: opens the floating calculator
+    MODE,        // letters page: taps cycle ( ) ", hold = floating symbols card
     MODE2,       // symbol pages: top half = other symbol page, bottom half = ABC
     ABC          // back to letters
 }
@@ -51,50 +52,48 @@ object HexLayout {
 
     /**
      * Letter page. Hold a key for the small character shown on it:
-     * numbers as on Typewise (e1 t2 y3 i4 r5 g6 u7 f8 h9 n0), ø on o, å/æ on a, " on p, ( ) on l, + - on d, * / on m, = on j, ! on c, comma on v.
+     * ø on o, å/æ on a, = on j. Quick taps on those letters cycle letter, double, hold characters.
      */
-    fun letters(norwegian: Boolean = false): List<Key> {
+    fun letters(): List<Key> {
         val k = mutableListOf<Key>()
-        // Numbers as on Typewise: e1 t2 y3 i4 r5 g6 u7 f8 h9 n0.
         // Row 0: w e t y i o
         k += letter("w", offX(0), 0)
-        k += letter("e", offX(1), 0, "1")
-        k += letter("t", offX(2), 0, "2")
-        k += letter("y", offX(3), 0, "3")
-        k += letter("i", offX(4), 0, "4")
+        k += letter("e", offX(1), 0)
+        k += letter("t", offX(2), 0)
+        k += letter("y", offX(3), 0)
+        k += letter("i", offX(4), 0)
         k += letter("o", offX(5), 0, "ø")
         // Row 1: q a r g u l p
         k += letter("q", fullX(0), 1)
         k += letter("a", fullX(1), 1, "å", "æ")
-        k += letter("r", fullX(2), 1, "5")
-        k += letter("g", fullX(3), 1, "6")
-        k += letter("u", fullX(4), 1, "7")
-        k += letter("l", fullX(5), 1, "(", ")")
-        k += letter("p", fullX(6), 1, "\"", "'")
-        // Row 2: [@] [space] f h [space] [emoji/123]   + shift / delete in the edge gaps
-        k += Key(KType.CHAR, AT_CYCLE_KEY, offX(0), cy(2))          // taps: @ then :
-        k += Key(KType.SPACE, "", offX(1), cy(2))
-        k += letter("f", offX(2), 2, "8")
-        k += letter("h", offX(3), 2, "9")
+        k += letter("r", fullX(2), 1)
+        k += letter("g", fullX(3), 1)
+        k += letter("u", fullX(4), 1)
+        k += letter("l", fullX(5), 1)
+        k += letter("p", fullX(6), 1)
+        // Row 2: [&@:] [🧮] f h [↔ space] [()"]   + shift / delete in the edge gaps
+        k += Key(KType.CHAR, AT_CYCLE_KEY, offX(0), cy(2))          // taps: & then @ then :
+        k += Key(KType.CALC, "🧮", offX(1), cy(2))                    // floating calculator
+        k += letter("f", offX(2), 2)
+        k += letter("h", offX(3), 2)
         k += Key(KType.SPACE, "", offX(4), cy(2))
-        k += Key(KType.MODE, DIGIT_CYCLE_KEY, offX(5), cy(2), hold = "123")   // taps: 0,1…9; hold: 123 page
+        k += Key(KType.MODE, BRACKET_KEY, offX(5), cy(2), hold = "#€")   // taps: ( then ) then "; hold: symbols card
         k += Key(KType.SHIFT, "⇧", 0.25f, cy(2), edge = true)
         k += Key(KType.DELETE, "⌫", 6.75f, cy(2), edge = true)
         // Row 3: z s d n m j k
         k += letter("z", fullX(0), 3)
         k += letter("s", fullX(1), 3)
-        k += letter("d", fullX(2), 3, "+", "-")
-        k += letter("n", fullX(3), 3, "0")
-        k += letter("m", fullX(4), 3, "*", "/")
+        k += letter("d", fullX(2), 3)
+        k += letter("n", fullX(3), 3)
+        k += letter("m", fullX(4), 3)
         k += letter("j", fullX(5), 3, "=")
         k += letter("k", fullX(6), 3)
-        // Row 4: x c v b [. ? !] [enter]
-        // ! on c, comma on v
+        // Row 4: x c v b [, . ? !] [enter]
         k += letter("x", offX(0), 4)
         k += letter("c", offX(1), 4)
         k += letter("v", offX(2), 4)
         k += letter("b", offX(3), 4)
-        k += fullStop()
+        k += punctKey()
         k += Key(KType.ENTER, "⏎", offX(5), cy(4))
         return k
     }
@@ -105,22 +104,22 @@ object HexLayout {
     private fun split(top: String, bottom: String, x: Float, row: Int, hold: String? = null) =
         Key(KType.SPLIT, bottom, x, cy(row), hold = hold, top = top, bottom = bottom)
 
-    /** Punctuation key (left of Enter on every page): quick taps cycle . → ? → ! → . … */
-    private fun fullStop() = Key(KType.CHAR, PUNCT_CYCLE_KEY, offX(4), cy(4))
+    /** Red punctuation key (left of Enter on every page): taps cycle , → . → ? → !, hold = spell check. */
+    private fun punctKey() = Key(KType.CHAR, PUNCT_CYCLE_KEY, offX(4), cy(4), hold = "✓")
 
-    const val PUNCT_CYCLE_KEY = ".?!"
-    const val AT_CYCLE_KEY = "@:"
-    const val DIGIT_CYCLE_KEY = "0-9"
+    const val PUNCT_CYCLE_KEY = ",.?!"
+    const val AT_CYCLE_KEY = "&@:"
+    const val BRACKET_KEY = "()\""
 
     /**
      * What quick taps on a key cycle through, or null for an ordinary key.
-     * Letters with a hold character but no number: letter, double letter, then the hold characters.
+     * Letters with hold characters: letter, double letter, then the hold characters.
      */
     fun tapCycle(k: Key): List<String>? = when {
-        k.label == PUNCT_CYCLE_KEY -> listOf(".", "?", "!")
-        k.label == AT_CYCLE_KEY -> listOf("@", ":")
-        k.label == DIGIT_CYCLE_KEY -> (0..9).map { it.toString() }
-        k.type == KType.LETTER && k.hold != null && !k.hold[0].isDigit() ->
+        k.label == PUNCT_CYCLE_KEY -> listOf(",", ".", "?", "!")
+        k.label == AT_CYCLE_KEY -> listOf("&", "@", ":")
+        k.label == BRACKET_KEY -> listOf("(", ")", "\"")
+        k.type == KType.LETTER && k.hold != null ->
             listOf(k.label, k.label + k.label, k.hold) + k.alts
         else -> null
     }
@@ -163,7 +162,7 @@ object HexLayout {
         k += split("¡", "¿", fullX(6), 3)
         // Row 4: & % @ # [¥?± / ABC] enter
         listOf("&", "%", "@", "#").forEachIndexed { c, s -> k += ch(s, offX(c), 4) }
-        k += fullStop()
+        k += punctKey()
         k += Key(KType.ENTER, "⏎", offX(5), cy(4))
         return k
     }
@@ -182,7 +181,7 @@ object HexLayout {
         listOf("£", "€", "$", "¥", "¢", "₹", "₿").forEachIndexed { c, s -> k += ch(s, fullX(c), 3) }
         // Row 4: © ® ™ •  [123 / ABC] enter
         listOf("©", "®", "™", "•").forEachIndexed { c, s -> k += ch(s, offX(c), 4) }
-        k += fullStop()
+        k += punctKey()
         k += Key(KType.ENTER, "⏎", offX(5), cy(4))
         return k
     }

@@ -45,7 +45,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     private var restoreText: String? = null
 
     // one dictionary holding both languages, plus swipe decoder and corrector built on it
-    private class LangData(val lex: Lexicon, val decoder: SwipeDecoder, val corrector: Corrector)
+    private class LangData(val lex: Lexicon, val decoder: SwipeDecoder, val corrector: Corrector, val proof: Proofreader)
     @Volatile private var data: LangData? = null
     private val loader = Executors.newSingleThreadExecutor()
     private val worker = Executors.newSingleThreadExecutor()
@@ -72,10 +72,9 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     private var spaceJustTyped = false
 
 
-    // live delete drag / selection drag
+    // live delete drag
     private var dragBuffer: String? = null                // text before the cursor when the drag began
     private var dragDeleted = 0
-    private var selAnchor = -1
 
     // clipboard history (last 10, skips anything marked sensitive)
     private val clips = ArrayList<String>()
@@ -135,7 +134,9 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             )
             for (w in learnedCopy) lex.add(w, 4.5f)
             for ((w, c) in usageCopy) lex.boost[w] = boostFor(c)
-            val d = LangData(lex, SwipeDecoder(lex, pos), Corrector(lex, pos))
+            val corrector = Corrector(lex, pos)
+            val d = LangData(lex, SwipeDecoder(lex, pos), corrector,
+                Proofreader(lex, corrector) { w -> synchronized(learned) { w in learned } })
             main.post { if (norwegian == primaryNo) { data = d; fixCache = null } }
         }
     }
@@ -217,7 +218,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         super.onFinishInputView(finishingInput)
         stopVoice()
         commitComposing()
-        if (::view.isInitialized) { view.menuPage = 0; view.handwriting = false; view.padMode = 0 }
+        if (::view.isInitialized) { view.menuPage = 0; view.handwriting = false; view.padMode = 0; view.floatCard = 0 }
         if (unsaved > 0) saveLearning()
     }
 
@@ -238,7 +239,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     private fun applyLayout() {
         if (!::view.isInitialized) return
         view.keys = when {
-            !symbols -> HexLayout.letters(norwegian)
+            !symbols -> HexLayout.letters()
             symbolPage2 -> HexLayout.symbols2()
             else -> HexLayout.symbols()
         }
@@ -312,14 +313,6 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         return try { nw.scores(p2, p1, norwegian) } catch (_: ConcurrentModificationException) { emptyMap() }
     }
 
-    private fun previousWordIn(text: String): String? {
-        if (!text.endsWith(" ") || text.endsWith("  ")) return null
-        val t = text.dropLast(1)
-        var i = t.length
-        while (i > 0 && (t[i - 1].isLetter() || t[i - 1] == '\'')) i--
-        val w = t.substring(i).lowercase()
-        return w.ifEmpty { null }
-    }
 
     private fun atSentenceStart(before: String): Boolean {
         val t = before.trimEnd(' ', '\t')
@@ -374,7 +367,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     private fun doRefreshTyping() {
-        if (!::view.isInitialized || composing != null || listening) return
+        if (!::view.isInitialized || composing != null || listening || proof != null) return
         val gen = ++generation
         val textBefore = currentInputConnection?.getTextBeforeCursor(64, 0)?.toString() ?: ""
         // "=sum" before the cursor: show the answer (tap to put it in)
@@ -456,6 +449,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
 
     private val closing = mapOf("(" to ")", "[" to "]", "{" to "}")
 
+    /** The ( ) key: inside an open bracket, step out past its ")"; otherwise start a new pair. */
     /** A closing bracket only gets added where it can't split a word. */
     private fun pairFits(): Boolean {
         val a = currentInputConnection?.getTextAfterCursor(1, 0)
@@ -499,9 +493,12 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             else -> { cycKey = null; cycTail = "" }
         }
         cycUpper = cycTail.isNotEmpty() && cycTail[0].isUpperCase()
+        val close = closing[first]
+        if (cycKey != null && close != null && ic.getTextAfterCursor(1, 0)?.toString() == close) cycAfter = close
     }
 
     override fun onText(text: String, fromFlick: Boolean) {
+        stopProof()
         val ic = currentInputConnection ?: return
         lastCorrection = null
         val wasSwipe = composing != null
@@ -543,6 +540,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onSwipe(path: FloatArray) {
+        stopProof()
         val ic = currentInputConnection ?: return
         val dec = data?.decoder ?: return
         lastCorrection = null
@@ -574,6 +572,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onCandidate(index: Int) {
+        if (proof != null) { proofChoice(index); return }
         val ic = currentInputConnection ?: return
         if (composing == null) { pickTyped(index); return }
         if (index !in options.indices) return
@@ -605,6 +604,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onSpace() {
+        stopProof()
         val ic = currentInputConnection ?: return
         lastCorrection = null
         val wasSwipe = composing != null
@@ -633,6 +633,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onCursor(steps: Int) {
+        stopProof()
         lastCorrection = null
         spaceJustTyped = false
         lastWord = null; lastWord2 = null
@@ -642,6 +643,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onDeleteTap() {
+        stopProof()
         val ic = currentInputConnection ?: return
         spaceJustTyped = false
         // Delete straight after an autocorrection: put back what was typed, and learn it.
@@ -739,6 +741,11 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         val multiLine = ((info?.inputType ?: 0) and InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
         if (!noAction && !multiLine && action != EditorInfo.IME_ACTION_NONE &&
             action != EditorInfo.IME_ACTION_UNSPECIFIED) {
+            // where ⏎ sends: check the text first; ⏎ again sends anyway
+            if (action == EditorInfo.IME_ACTION_SEND && !sendAnyway && fieldAllowsCorrection &&
+                prefs().getBoolean("send_check", true) && startProofread(beforeSend = true)) return
+            stopProof()
+            sendAnyway = false
             ic.performEditorAction(action)
         } else {
             sendKeyChar('\n')
@@ -798,6 +805,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onLanguage() {
+        stopProof()
         commitComposing()
         norwegian = !norwegian
         prefs().edit().putBoolean("norwegian", norwegian).apply()
@@ -810,9 +818,110 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         if (view.handwriting) onHandwriting()
     }
 
-    // ---------------------------------------------------------------- trackpad modes (double-tap a space bar)
+    // ---------------------------------------------------------------- spell check (hold the red key)
 
-    override fun onSpaceDoubleTap(left: Boolean) {
+    private class ProofRun(val base: Int, var from: Int, var total: Int, var done: Int, var current: Issue? = null)
+    private var proof: ProofRun? = null
+    private var sendAnyway = false                        // a check ran before sending: ⏎ again sends
+
+    /** The whole text of the box, and where it starts. */
+    private fun fieldText(): Pair<String, Int>? {
+        val ic = currentInputConnection ?: return null
+        val et = ic.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = 20000 }, 0)
+        if (et?.text != null) return et.text.toString() to et.startOffset
+        val before = ic.getTextBeforeCursor(10000, 0)?.toString() ?: return null
+        val after = ic.getTextAfterCursor(10000, 0)?.toString() ?: ""
+        val cursor = selection()?.first ?: before.length
+        return (before + after) to (cursor - before.length)
+    }
+
+    override fun onProofread() {
+        if (proof != null) { stopProof(); return }
+        startProofread(beforeSend = false)
+    }
+
+    /** Returns true when something was found (and the check is now showing it). */
+    private fun startProofread(beforeSend: Boolean): Boolean {
+        val d = data ?: return false
+        commitComposing()
+        val (text, base) = fieldText() ?: return false
+        val issues = d.proof.check(text, norwegian)
+        if (issues.isEmpty()) {
+            if (!beforeSend) flash(if (norwegian) "✓ Ingen feil funnet" else "✓ No problems found")
+            return false
+        }
+        proof = ProofRun(base, 0, issues.size, 0)
+        if (beforeSend) {
+            sendAnyway = true
+            flash(if (norwegian) "⚠ ${issues.size} mulige feil – ⏎ igjen sender likevel" else "⚠ ${issues.size} possible mistakes – ⏎ again sends anyway")
+        }
+        showNextIssue()
+        return true
+    }
+
+    private fun showNextIssue() {
+        val run = proof ?: return
+        val d = data ?: return stopProof()
+        val (text, _) = fieldText() ?: return stopProof()
+        val next = d.proof.check(text, norwegian).firstOrNull { it.start >= run.from }
+        if (next == null) {
+            stopProof()
+            flash(if (sendAnyway) (if (norwegian) "✓ Ferdig – ⏎ sender" else "✓ All checked – ⏎ sends")
+                  else (if (norwegian) "✓ Ferdig" else "✓ All checked"))
+            return
+        }
+        run.current = next
+        // highlight it in the text so you can see what is meant
+        currentInputConnection?.setSelection(run.base + next.start, run.base + next.end)
+        val fixLabel = when {
+            next.fix == null -> next.what
+            next.fix.isEmpty() -> "✕ " + next.what.lowercase()
+            next.fix.isBlank() -> "→ one space"
+            else -> "→ " + next.fix.trim()
+        }
+        val third = if (next.word != null) (if (norwegian) "+ Mitt ord" else "+ My word") else (if (norwegian) "Ferdig" else "Done")
+        val skip = (if (norwegian) "Hopp over" else "Skip") + " ${run.done + 1}/${maxOf(run.total, run.done + 1)}"
+        view.barMessage = null
+        view.candidates = listOf(fixLabel, skip, third)
+        view.highlightFirst = next.fix != null
+    }
+
+    private fun proofChoice(index: Int) {
+        val run = proof ?: return
+        val issue = run.current ?: return
+        val ic = currentInputConnection ?: return
+        when (index) {
+            0 -> {
+                val fix = issue.fix ?: return
+                ic.beginBatchEdit()
+                ic.setSelection(run.base + issue.start, run.base + issue.end)
+                ic.commitText(fix, 1)
+                ic.endBatchEdit()
+                run.from = issue.start + fix.length
+            }
+            1 -> run.from = if (issue.end > issue.start) issue.end else issue.start + 1
+            else -> {
+                if (issue.word == null) { stopProof(); return }
+                learn(issue.word)
+                run.from = issue.end
+            }
+        }
+        run.done++
+        showNextIssue()
+    }
+
+    private fun stopProof() {
+        if (proof == null) return
+        proof = null
+        if (::view.isInitialized) { view.candidates = emptyList(); view.highlightFirst = false }
+        // put the cursor back to a plain position
+        currentInputConnection?.let { ic -> selection()?.let { (_, b) -> ic.setSelection(b, b) } }
+        refreshTyping()
+    }
+
+    // ---------------------------------------------------------------- cursor mode (double-tap ↔)
+
+    override fun onSpaceDoubleTap() {
         val ic = currentInputConnection ?: return
         // the first tap typed a space: take it back
         if (ic.getTextBeforeCursor(1, 0)?.toString() == " ") ic.deleteSurroundingText(1, 0)
@@ -820,35 +929,22 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         lastCorrection = null
         spaceJustTyped = false
         lastSpace = 0
-        view.padMode = if (left) 2 else 1
-        view.barMessage = if (left) "🖍️ Highlight mode – double-tap to finish" else "↔ Cursor mode – double-tap to finish"
-    }
-
-    private fun arrow(code: Int, shifted: Boolean) {
-        val ic = currentInputConnection ?: return
-        if (!shifted) { sendDownUpKeyEvents(code); return }
-        val t = SystemClock.uptimeMillis()
-        val meta = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
-        ic.sendKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0, meta))
-        ic.sendKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0, meta))
+        view.padMode = 1
+        view.barMessage = "↔ Cursor mode – double-tap to finish"
     }
 
     override fun onPadMove(dx: Int, dy: Int) {
-        val shifted = view.padMode == 2
-        repeat(kotlin.math.abs(dx)) { arrow(if (dx < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT, shifted) }
-        repeat(kotlin.math.abs(dy)) { arrow(if (dy < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN, shifted) }
+        repeat(kotlin.math.abs(dx)) { sendDownUpKeyEvents(if (dx < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT) }
+        repeat(kotlin.math.abs(dy)) { sendDownUpKeyEvents(if (dy < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN) }
     }
 
     override fun onPadEnd() {
-        val wasHighlight = view.padMode == 2
         view.padMode = 0
         view.barMessage = null
-        // finishing a highlight opens the edit menu, like letting go of the 🖍️ drag
-        if (wasHighlight && !currentInputConnection?.getSelectedText(0).isNullOrEmpty()) onSelectEnd()
-        else refreshTyping()
+        refreshTyping()
     }
 
-    // ---------------------------------------------------------------- selection + edit menu
+    // ---------------------------------------------------------------- edit menu + calculator
 
     /** Absolute selection start/end in the field, or null if the app doesn't say. */
     private fun selection(): Pair<Int, Int>? {
@@ -859,41 +955,23 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         return minOf(a, b) to maxOf(a, b)
     }
 
-    private var selBefore = ""
-    private var selAfterText = ""
-
-    /** Left space drag: select [words] whole words left of where the drag began (negative = right). */
-    override fun onSelect(words: Int) {
-        val ic = currentInputConnection ?: return
-        if (selAnchor < 0) {
-            commitComposing()
-            lastCorrection = null
-            spaceJustTyped = false
-            selBefore = ic.getTextBeforeCursor(5000, 0)?.toString() ?: ""
-            selAfterText = ic.getTextAfterCursor(5000, 0)?.toString() ?: ""
-            selAnchor = selection()?.first ?: selBefore.length
-        }
-        if (words >= 0) {
-            var i = selBefore.length
-            repeat(words) {
-                while (i > 0 && selBefore[i - 1].isWhitespace()) i--
-                while (i > 0 && !selBefore[i - 1].isWhitespace()) i--
-            }
-            ic.setSelection(selAnchor - (selBefore.length - i), selAnchor)
-        } else {
-            var i = 0
-            repeat(-words) {
-                while (i < selAfterText.length && selAfterText[i].isWhitespace()) i++
-                while (i < selAfterText.length && !selAfterText[i].isWhitespace()) i++
-            }
-            ic.setSelection(selAnchor, selAnchor + i)
-        }
-    }
-
-    override fun onSelectEnd() {
-        selAnchor = -1
+    /** Hold ↔: the edit menu. */
+    override fun onEditMenu() {
+        commitComposing()
+        lastCorrection = null
+        spaceJustTyped = false
         view.clips = clips.toList()
         view.menuPage = 1
+    }
+
+    /** 🧮 Insert: the answer (or the sum) goes into the text. */
+    override fun onCalcInsert(text: String) {
+        val ic = currentInputConnection ?: return
+        commitComposing()
+        lastCorrection = null
+        spaceJustTyped = false
+        ic.commitText(text, 1)
+        updateAutoCaps()
     }
 
     override fun onMenu(id: String) {
@@ -909,6 +987,8 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
                 ic.performContextMenuAction(android.R.id.cut); close()
             }
             id == "paste" -> { ic.performContextMenuAction(android.R.id.paste); close() }
+            id == "selectall" -> ic.performContextMenuAction(android.R.id.selectAll)   // stays open for copy/cut
+            id == "check" -> { close(); onProofread() }
             id == "clips" -> { view.clips = clips.toList(); view.menuPage = 2 }
             id.startsWith("clip:") -> {
                 id.removePrefix("clip:").toIntOrNull()?.let { i -> clips.getOrNull(i)?.let { ic.commitText(it, 1) } }
@@ -967,7 +1047,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         if (view.handwriting) onHandwritingKey("abc") else onHandwriting()
     }
 
-    override fun onHandwriting() {
+    private fun onHandwriting() {
         commitComposing()
         lastCorrection = null
         spaceJustTyped = false

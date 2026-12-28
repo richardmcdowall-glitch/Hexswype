@@ -75,6 +75,12 @@ class SetupActivity : Activity() {
             setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("autocorrect", on).apply() }
             setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt())
         })
+        root.addView(Switch(this).apply {
+            text = "Check spelling before sending (⏎ again sends anyway)"
+            isChecked = prefs.getBoolean("send_check", true)
+            setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("send_check", on).apply() }
+            setPadding(0, (4 * dp).toInt(), 0, (12 * dp).toInt())
+        })
         // long-press delay: 150–600 ms in 10 ms steps (space and Enter wait 100 ms longer)
         val holdLabel = TextView(this).apply { textSize = 15f; setPadding(0, (8 * dp).toInt(), 0, 0) }
         fun showHold(ms: Int) {
@@ -117,20 +123,9 @@ class SetupActivity : Activity() {
         setPadding(0, (16 * dp).toInt(), 0, (8 * dp).toInt())
     })
 
-    private fun heading(t: String) = root.addView(TextView(this).apply {
-        text = t
-        textSize = 18f
-        setTypeface(typeface, Typeface.BOLD)
-        setPadding(0, (18 * dp).toInt(), 0, (4 * dp).toInt())
-    })
-
     private fun para(t: String) = root.addView(TextView(this).apply {
         text = t
         textSize = 15f
         setPadding(0, (2 * dp).toInt(), 0, (6 * dp).toInt())
     })
-
-    private fun bullets(vararg items: String) {
-        for (i in items) para("•  $i")
-    }
 }
