@@ -11,14 +11,14 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | o / a / j | quick taps | o → oo → ø · a → aa → å → æ · j → jj → = |
 | @: key (far left of the middle row) | quick taps | @ → : |
 | a | hold, then slide sideways, release | å / æ |
-| Blue . , ? ! & key (left of Enter, every page) | quick taps / hold | . → , → ? → ! → & / spell check |
+| Blue . , ? ! & key with red border (left of Enter, every page) | quick taps / hold | . → , → ? → ! → & / spell check |
 | Letters | slide across 2+ keys | swipe-typed word |
 | Delete key | tap | delete one letter (straight after an autocorrection: undo it) |
 | Delete key | press and drag left | delete letters live, faster the further you go; drag back right in the same stroke to put them back |
 | Delete key | drag up | restore the last deleted text |
 | Space (yellow) | tap | space |
-| Colours | | blue keys open another menu (calculator, ( ) " card, spell check, emoji on Enter); yellow is space |
-| Calculator key (blue) | tap | floating calculator: opens in Type mode, which types digits and + − × ÷ into your text with a space before and after; Calc mode works out a sum, then Insert ⤓. Drag the display to move it |
+| Colours | | blue keys open another menu (( ) " card, spell check, emoji on Enter – Enter shows a small 😊); red border = spell check; yellow = space and calculator |
+| Calculator key (yellow) | tap | floating calculator: opens in Type mode, which types digits and + − × ÷ into your text with a space before and after; Calc mode works out a sum, then Insert ⤓. Drag the display to move it |
 | Right space (↔) | drag left or right | move the cursor; hold at the screen edge to keep it moving (speeds up). Hold: edit menu. Double-tap: cursor mode – the whole keyboard is a trackpad; double-tap again to finish |
 | Enter | hold | emoji |
 | Calculator | type =sum, e.g. =125*12 or =1500*1,25 | answer in the bar; tap it to replace the sum, or the second option to keep "sum = answer". Works with + - * / × ÷ ^ % and brackets |
@@ -29,7 +29,7 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | Suggestion bar, right end | EN / NO | which language ranks first (both are always active) |
 | ( ) " key (right of the right space) | quick taps / hold | ( → ) → " / floating card with brackets, quotes, « », # € £ and a link to all symbols |
 | Brackets | ( [ { | close themselves; typing the closing one steps over it; ⌫ on an empty pair removes both |
-| Spell check | hold the blue . , ? ! & key, or ✓ in the edit menu | steps through unknown words, repeated words, EN/NO mix-ups (its/it's, then/than, could of, og/å, de/dem, når/da), spacing, missing capitals, unclosed brackets/quotes: tap the fix, Skip, or + My word. Runs on the phone |
+| Spell check | hold the red-bordered . , ? ! & key, or ✓ in the edit menu | steps through unknown words, repeated words, EN/NO mix-ups (its/it's, then/than, could of, og/å, de/dem, når/da), spacing, missing capitals, unclosed brackets/quotes: tap the fix, Skip, or + My word. Runs on the phone |
 | Enter where it sends | tap | checks spelling first if anything looks wrong; tap ⏎ again to send anyway (switch off in settings) |
 
 Swiping passes over o for ø and a for å/æ; the suggestion bar offers the other spelling (for / før).

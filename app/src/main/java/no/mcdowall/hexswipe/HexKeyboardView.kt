@@ -123,10 +123,12 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private val cKeyPressed = Color.rgb(62, 84, 128)      // light blue tint
     private val cAccent = Color.rgb(120, 160, 255)
     private val cCalc = Color.rgb(222, 184, 48)           // yellow: space bars, = on the calculator
-    private val cMenu = Color.rgb(36, 132, 204)           // blue: keys whose hold or tap opens another menu
+    private val cMenu = Color.rgb(30, 98, 168)            // blue: Enter, ( ) " and punctuation – keys that open another menu
+    private val cBorder = Color.rgb(214, 52, 52)          // red border: punctuation key (hold = spell check)
+    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val cOnYellow = Color.rgb(40, 36, 20)
     private val cSplitTop = Color.rgb(80, 80, 84)
-    private val cEnter = Color.rgb(74, 108, 247)
+    private val cEnter = cMenu
 
     // ---- touch state ----
     private enum class Mode { NONE, KEY, SWIPE, SPACE_DRAG, DELETE, DELETE_DRAG, DONE, BAR, CHOOSER, EMOJI, PANEL, INK, PAD, FLOAT }
@@ -762,7 +764,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         iconPaint.color = Color.WHITE
         iconRect.set(l, t, l + w, t + h)
         canvas.drawRoundRect(iconRect, 0.04f * u, 0.04f * u, iconPaint)
-        iconPaint.color = cMenu
+        iconPaint.color = cOnYellow
         val pad = 0.035f * u
         iconRect.set(l + pad, t + pad, l + w - pad, t + 0.12f * u)
         canvas.drawRoundRect(iconRect, 0.015f * u, 0.015f * u, iconPaint)
@@ -784,11 +786,18 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             hexPaint.color = when {
                 k.type == KType.ENTER -> cEnter
                 isPressed -> cKeyPressed
-                k.type == KType.CALC || k.type == KType.MODE || k.label == HexLayout.PUNCT_CYCLE_KEY -> cMenu
-                k.type == KType.SPACE -> cCalc
+                k.type == KType.MODE || k.label == HexLayout.PUNCT_CYCLE_KEY -> cMenu
+                k.type == KType.SPACE || k.type == KType.CALC -> cCalc
                 else -> cKey
             }
             canvas.drawPath(hexPath, hexPaint)
+            if (k.label == HexLayout.PUNCT_CYCLE_KEY) {
+                borderPaint.color = cBorder
+                borderPaint.strokeWidth = 0.06f * u
+                hex(cx, cy, HexLayout.R * u * 0.95f - 0.03f * u)
+                canvas.drawPath(hexPath, borderPaint)
+                hex(cx, cy, HexLayout.R * u * 0.95f)
+            }
             if (k.type == KType.SPLIT || k.type == KType.MODE2) {
                 canvas.save()
                 canvas.clipRect(cx - u, cy - u, cx + u, cy)
@@ -864,7 +873,11 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                     canvas.drawText(k.label, cx, base, textPaint)
                 }
             }
-            KType.DELETE, KType.ENTER, KType.ABC -> canvas.drawText(k.label, cx, base, textPaint)
+            KType.DELETE, KType.ABC -> canvas.drawText(k.label, cx, base, textPaint)
+            KType.ENTER -> {
+                canvas.drawText(k.label, cx, base + 0.06f * u, textPaint)
+                canvas.drawText("😊", cx, cy - 0.2f * u, smallPaint)      // hold = emoji
+            }
             KType.SPACE -> {
                 textPaint.textSize = 0.36f * u
                 val mid = cy - (textPaint.descent() + textPaint.ascent()) / 2
