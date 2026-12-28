@@ -122,10 +122,10 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private val cKeyPressed = Color.rgb(62, 84, 128)      // light blue tint
     private val cAccent = Color.rgb(120, 160, 255)
     private val cCalc = Color.rgb(222, 184, 48)           // yellow: space bars, = on the calculator
-    private val cMenu = Color.rgb(30, 98, 168)            // blue: Enter, ( ) " and punctuation – keys with something extra on hold
+    private val cMenu = Color.rgb(98, 98, 104)            // lighter grey: Enter, ( ) " and punctuation – keys with something extra on hold
+    private val cSelected = Color.rgb(30, 98, 168)        // blue: caps lock, chosen item in a hold menu
     private val cOnYellow = Color.rgb(40, 36, 20)
     private val cSplitTop = Color.rgb(80, 80, 84)
-    private val cEnter = cMenu
 
     // ---- touch state ----
     private enum class Mode { NONE, KEY, SWIPE, SPACE_DRAG, DELETE, DELETE_DRAG, DONE, BAR, CHOOSER, EMOJI, PANEL, INK, PAD, FLOAT }
@@ -332,7 +332,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         val size = textPaint.textSize
         textPaint.textSize = 0.3f * u
         for (b in hwButtons()) {
-            keyPaint.color = if (pt != null && pt.id == b.id) cKeyPressed else if (b.id == "enter") cEnter else cKey
+            keyPaint.color = if (pt != null && pt.id == b.id) cKeyPressed else if (b.id == "enter") cMenu else cKey
             canvas.drawRoundRect(b.rect, 0.15f * u, 0.15f * u, keyPaint)
             canvas.drawText(b.label, b.rect.centerX(), b.rect.centerY() - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
         }
@@ -683,7 +683,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         for ((i, c) in choices.withIndex()) {
             val l = px(chooserLeft + chooserW * i)
             val r = RectF(l, top, l + chooserW * u, bottom)
-            keyPaint.color = if (i == choice) cEnter else cKey
+            keyPaint.color = if (i == choice) cSelected else cKey
             canvas.drawRoundRect(r, 0.12f * u, 0.12f * u, keyPaint)
             val t = if (shiftState > 0) c.uppercase() else c
             canvas.drawText(t, r.centerX(), r.centerY() - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
@@ -758,7 +758,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private fun drawCalcIcon(canvas: Canvas, cx: Float, cy: Float) {
         val w = 0.30f * u; val h = 0.40f * u
         val l = cx - w / 2; val t = cy - h / 2
-        iconPaint.color = Color.WHITE
+        iconPaint.color = Color.rgb(244, 226, 160)      // soft cream body, not stark white
         iconRect.set(l, t, l + w, t + h)
         canvas.drawRoundRect(iconRect, 0.04f * u, 0.04f * u, iconPaint)
         iconPaint.color = cOnYellow
@@ -781,7 +781,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         if (!k.edge) {
             hex(cx, cy, HexLayout.R * u * 0.95f)
             hexPaint.color = when {
-                k.type == KType.ENTER -> cEnter
+                k.type == KType.ENTER -> cMenu
                 isPressed -> cKeyPressed
                 k.type == KType.MODE || k.label == HexLayout.PUNCT_CYCLE_KEY -> cMenu
                 k.type == KType.SPACE || k.type == KType.CALC -> cCalc
@@ -796,7 +796,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 canvas.restore()
             }
         } else if (k.type == KType.SHIFT && k.label.isNotEmpty() && shiftState > 0) {
-            keyPaint.color = if (shiftState == 2) cEnter else Color.rgb(70, 90, 135)
+            keyPaint.color = if (shiftState == 2) cSelected else Color.rgb(70, 90, 135)
             canvas.drawCircle(cx, cy, 0.24f * u, keyPaint)
         } else if (isPressed) {
             keyPaint.color = cKeyPressed

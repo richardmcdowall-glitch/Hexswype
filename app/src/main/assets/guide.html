@@ -68,7 +68,7 @@
     clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); animation: fly 900ms ease-out forwards; }
   @keyframes fly { to { transform: translate(var(--dx), var(--dy)) rotate(240deg); opacity: 0; } }
   /* svg */
-  .k { fill: var(--key); } .k.sp { fill: var(--space); } .k.hl { fill: #deb830; } .k.menu { fill: #1e62a8; } .k.punct { fill: #1e62a8; } .k.sp { fill: #deb830 !important; } .k.sp + text, .k.sp ~ text { fill: #28241a; } .k.en { fill: #1e62a8; } .k.on { fill: #3e5480; }
+  .k { fill: var(--key); } .k.sp { fill: var(--space); } .k.hl { fill: #deb830; } .k.menu { fill: #626268; } .k.punct { fill: #626268; } .k.sp { fill: #deb830 !important; } .k.sp + text, .k.sp ~ text { fill: #28241a; } .k.en { fill: #626268; } .k.on { fill: #3e5480; }
   .lbl { fill: #fff; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
   .hint { fill: #9a9aa3; font-size: 8px; text-anchor: middle; dominant-baseline: central; }
   .edge { fill: #fff; font-size: 14px; text-anchor: middle; dominant-baseline: central; }
@@ -106,7 +106,7 @@
       <tr><td>Quick taps</td><td>o → oo → ø · a → aa → å → æ</td></tr>
       <tr><td>Blue . , ? ! &amp; key</td><td>taps: . → , → ? → ! → &amp; (every page) · hold: ?</td></tr>
       <tr><td>@: key</td><td>taps: @ → :</td></tr>
-      <tr><td>Colours</td><td>blue = opens another menu or extra character (Enter, ( ) ", punctuation) · yellow = space and calculator</td></tr>
+      <tr><td>Colours</td><td>lighter grey = something extra on hold (Enter, ( ) ", punctuation) · yellow = space and calculator</td></tr>
       <tr><td>()" key</td><td>taps: ( → ) → " · hold: card with quotes, « », # € £ …</td></tr>
       <tr><td>Calculator key</td><td>floating number pad: Type (default, spaces added around the number) or Calc (sum, then Insert)</td></tr>
       <tr><td>Capitals</td><td>flick up on a letter · shift once / twice for caps lock</td></tr>
@@ -286,7 +286,7 @@ const LESSONS = [
     demo: async c => { c.lang('NO'); await choose(c, 'a', ['å', 'æ'], 0); await choose(c, 'a', ['å', 'æ'], 1);
       for (const t of ['o', 'oo', 'ø']) await tapKey(c, 'o', t); c.bar('blåbær  ·  ø'); } },
   { id: 'punct', icon: '❗', title: 'Punctuation and brackets',
-    how: 'The blue <kbd>. , ? ! &amp;</kbd> key (left of <kbd>⏎</kbd>, on every page): one tap <kbd>.</kbd> two quick taps <kbd>,</kbd> three <kbd>?</kbd> four <kbd>!</kbd> five <kbd>&amp;</kbd>. The <kbd>@:</kbd> key: @ → :. Blue keys open another menu when you hold or tap them. The <kbd>()"</kbd> key: ( → ) → " – brackets close themselves, and ⌫ on an empty () removes both. Hold <kbd>()"</kbd> for a card with quotes, « », # € £ and more.',
+    how: 'The lighter grey <kbd>. , ? ! &amp;</kbd> key (left of <kbd>⏎</kbd>, on every page): one tap <kbd>.</kbd> two quick taps <kbd>,</kbd> three <kbd>?</kbd> four <kbd>!</kbd> five <kbd>&amp;</kbd>. The <kbd>@:</kbd> key: @ → :. Lighter grey keys have something extra when you hold them. The <kbd>()"</kbd> key: ( → ) → " – brackets close themselves, and ⌫ on an empty () removes both. Hold <kbd>()"</kbd> for a card with quotes, « », # € £ and more.',
     goal: 'Write a question <em>?</em> and an exclamation <em>!</em>', check: v => v.includes('?') && v.includes('!'),
     demo: async c => { for (const t of ['.', ',', '?', '!', '&']) await tapKey(c, '?', t); for (const t of ['@', ':']) await tapKey(c, '@', t);
       for (const t of ['(', ')', '"']) await tapKey(c, 'mode', t); } },

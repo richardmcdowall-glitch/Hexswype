@@ -11,13 +11,13 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | o / a | quick taps | o → oo → ø · a → aa → å → æ |
 | @: key (far left of the middle row) | quick taps | @ → : |
 | a | hold, then slide sideways, release | å / æ |
-| Blue . , ? ! & key (left of Enter, every page) | quick taps / hold | . → , → ? → ! → & / ? |
+| Lighter grey . , ? ! & key (left of Enter, every page) | quick taps / hold | . → , → ? → ! → & / ? |
 | Letters | slide across 2+ keys | swipe-typed word |
 | Delete key | tap | delete one letter (straight after an autocorrection: undo it) |
 | Delete key | press and drag left | delete letters live, faster the further you go; drag back right in the same stroke to put them back |
 | Delete key | drag up | restore the last deleted text |
 | Space (yellow) | tap | space |
-| Colours | | blue keys open another menu (( ) " card, ? on the punctuation key, emoji on Enter – Enter shows a small 😊); yellow = space and calculator |
+| Colours | | lighter grey keys have something extra on hold (( ) " card, ? on the punctuation key, emoji on Enter – Enter shows a small 😊); yellow = space and calculator |
 | Calculator key (yellow) | tap | floating calculator: opens in Type mode, which types digits and + − × ÷ into your text with a space before and after; Calc mode works out a sum, then Insert ⤓. Drag the display to move it |
 | Right space (↔) | drag left or right | move the cursor; hold at the screen edge to keep it moving (speeds up). Hold: edit menu. Double-tap: cursor mode – the whole keyboard is a trackpad; double-tap again to finish |
 | Enter | hold | emoji |
