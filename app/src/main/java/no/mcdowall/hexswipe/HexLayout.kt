@@ -107,7 +107,7 @@ object HexLayout {
     /** Red punctuation key (left of Enter on every page): taps cycle , → . → ? → !, hold = spell check. */
     private fun punctKey() = Key(KType.CHAR, PUNCT_CYCLE_KEY, offX(4), cy(4), hold = "?")
 
-    const val PUNCT_CYCLE_KEY = ".,?!&"
+    const val PUNCT_CYCLE_KEY = ".,!"
     const val AT_CYCLE_KEY = "@:"
     const val BRACKET_KEY = "()\""
 
@@ -116,7 +116,7 @@ object HexLayout {
      * Letters with hold characters: letter, double letter, then the hold characters.
      */
     fun tapCycle(k: Key): List<String>? = when {
-        k.label == PUNCT_CYCLE_KEY -> listOf(".", ",", "?", "!", "&")
+        k.label == PUNCT_CYCLE_KEY -> listOf(".", ",", "!")
         k.label == AT_CYCLE_KEY -> listOf("@", ":")
         k.label == BRACKET_KEY -> listOf("(", ")", "\"")
         k.type == KType.LETTER && k.hold != null ->

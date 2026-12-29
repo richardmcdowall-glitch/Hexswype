@@ -468,7 +468,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             cycIndex = (cycIndex + 1) % items.size
             var t = items[cycIndex]
             if (cycAllCaps) t = t.uppercase() else if (cycUpper) t = t.replaceFirstChar { it.uppercaseChar() }
-            if (cycSpace) t = if (t == "&") " & " else "$t "
+            if (cycSpace) t += " "
             ic.beginBatchEdit()
             ic.deleteSurroundingText(cycTail.length, cycAfter.length)
             ic.commitText(t, 1)
@@ -503,6 +503,12 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         lastCorrection = null
         val wasSwipe = composing != null
         commitComposing()
+        if (text == "&") {
+            ic.commitText(ampersand(), 1)
+            spaceJustTyped = true
+            updateAutoCaps()
+            return
+        }
         val isLetter = text.isNotEmpty() && text[0].isLetter()
         val isPunct = text.length == 1 && text[0] in ".,!?:;"
         if (isPunct) {
@@ -976,6 +982,35 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             calcTyped = true
         }
         onText(text)
+    }
+
+    // Type mode comma: a quick second tap turns , into &
+    private var commaTime = 0L
+    private var commaTail = ""
+
+    override fun onCalcComma() {
+        val ic = currentInputConnection ?: return
+        val now = SystemClock.uptimeMillis()
+        if (now - commaTime < 700 && commaTail.isNotEmpty() &&
+            ic.getTextBeforeCursor(commaTail.length, 0)?.toString() == commaTail) {
+            ic.beginBatchEdit()
+            ic.deleteSurroundingText(commaTail.length, 0)
+            val next = if (commaTail.trim() == ",") ampersand() else ","
+            ic.commitText(next, 1)
+            ic.endBatchEdit()
+            commaTail = next
+            spaceJustTyped = next.endsWith(" ")
+        } else {
+            onCalcType(",")
+            commaTail = if (ic.getTextBeforeCursor(2, 0)?.toString() == ", ") ", " else ","
+        }
+        commaTime = now
+    }
+
+    /** & always with a space before and after. */
+    private fun ampersand(): String {
+        val b = currentInputConnection?.getTextBeforeCursor(1, 0)
+        return if (b.isNullOrEmpty() || b[0].isWhitespace()) "& " else " & "
     }
 
     override fun onCalcClosed() {

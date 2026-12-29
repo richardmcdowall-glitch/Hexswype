@@ -104,7 +104,7 @@
     <table>
       <tr><td>Hold</td><td>o → ø · a → slide for å æ · any other letter → its capital</td></tr>
       <tr><td>Quick taps</td><td>o → oo → ø · a → aa → å → æ</td></tr>
-      <tr><td>Blue . , ? ! &amp; key</td><td>taps: . → , → ? → ! → &amp; (every page) · hold: ?</td></tr>
+      <tr><td>. , ! key</td><td>taps: . → , → ! (every page) · hold: ?</td></tr>
       <tr><td>@: key</td><td>taps: @ → :</td></tr>
       <tr><td>Colours</td><td>lighter grey = something extra on hold (Enter, ( ) ", punctuation) · yellow = space and calculator</td></tr>
       <tr><td>()" key</td><td>taps: ( → ) → " · hold: card with quotes, « », # € £ …</td></tr>
@@ -136,7 +136,7 @@ key('f','f',off(2),cy(2),{}); key('h','h',off(3),cy(2),{});
 key('rspace','↔',off(4),cy(2),{cls:'sp'}); key('mode','()"',off(5),cy(2),{hint:'#€',cls:'menu'});
 [['z',''],['s',''],['d',''],['n',''],['m',''],['j',''],['k','']].forEach(([k,h],c) => key(k,k,full(c),cy(3),{hint:h}));
 [['x',''],['c',''],['v',''],['b','']].forEach(([k,h],c) => key(k,k,off(c),cy(4),{hint:h}));
-key('?','. , ? ! &',off(4),cy(4),{cls:'punct',hint:'✓'}); key('enter','⏎',off(5),cy(4),{cls:'en',hint:'😊'});
+key('?','. , !',off(4),cy(4),{cls:'punct',hint:'?'}); key('enter','⏎',off(5),cy(4),{cls:'en',hint:'😊'});
 key('shift','⇧',0.25*S,cy(2),{edge:true}); key('del','⌫',6.75*S,cy(2),{edge:true});
 const W = 7 * S, H = BAR + (4 * ROW + 2 * R) * S + 4;
 
@@ -277,23 +277,23 @@ const LESSONS = [
       c.bar('flick: O'); await c.wait(400); await holdKey(c, 'b', 'B');
       for (const k of ['e', 'r', 'g', 'e', 'n']) await tapKey(c, k, k); c.bar('hold: Bergen'); } },
   { id: 'numbers', icon: '🔢', title: 'Numbers with the calculator',
-    how: 'Tap the yellow calculator key for a floating number pad that types straight into your text, with a space before and after the number. Hold the key instead for the calculator: work out a sum and tap <b>Insert ⤓</b> to put the answer in. Drag its display to move it; tap outside to close.',
+    how: 'Tap the yellow calculator key for a floating number pad in phone order (1 2 3 at the top) that types straight into your text, with a space before and after the number. Hold the key instead for the calculator: work out a sum and tap <b>Insert ⤓</b> to put the answer in. Drag its display to move it; tap outside to close.',
     goal: 'Type <em>2026</em> with the calculator pad', check: v => /2026/.test(v),
-    demo: async c => { await tapKey(c, 'calc', '🖩'); c.bar('Type ⌨ · 7 8 9 ÷ · 4 5 6 × · 1 2 3 − · 0 , ⌫ ='); await c.wait(1300); c.bar('2026'); } },
+    demo: async c => { await tapKey(c, 'calc', '🖩'); c.bar('Type ⌨ · 1 2 3 × · 4 5 6 − · 7 8 9 + · , 0 ⌫ ='); await c.wait(1300); c.bar('2026'); } },
   { id: 'norsk', icon: '🇳🇴', title: 'Æ, Ø and Å',
     how: 'Hold <kbd>o</kbd> for ø, or tap it quickly: o → oo → ø. Hold <kbd>a</kbd> and slide to pick å or æ, or tap: a → aa → å → æ.',
     goal: 'Type <em>blåbær</em>', check: v => /blåbær/i.test(v),
     demo: async c => { c.lang('NO'); await choose(c, 'a', ['å', 'æ'], 0); await choose(c, 'a', ['å', 'æ'], 1);
       for (const t of ['o', 'oo', 'ø']) await tapKey(c, 'o', t); c.bar('blåbær  ·  ø'); } },
   { id: 'punct', icon: '❗', title: 'Punctuation and brackets',
-    how: 'The lighter grey <kbd>. , ? ! &amp;</kbd> key (left of <kbd>⏎</kbd>, on every page): one tap <kbd>.</kbd> two quick taps <kbd>,</kbd> three <kbd>?</kbd> four <kbd>!</kbd> five <kbd>&amp;</kbd>. The <kbd>@:</kbd> key: @ → :. Lighter grey keys have something extra when you hold them. The <kbd>()"</kbd> key: ( → ) → " – brackets close themselves, and ⌫ on an empty () removes both. Hold <kbd>()"</kbd> for a card with quotes, « », # € £ and more.',
+    how: 'The lighter grey <kbd>. , !</kbd> key (left of <kbd>⏎</kbd>, on every page): one tap <kbd>.</kbd> two quick taps <kbd>,</kbd> three <kbd>!</kbd>; hold it for <kbd>?</kbd>. For <kbd>&amp;</kbd>, tap <kbd>,</kbd> twice on the number pad – it always gets a space either side. The <kbd>@:</kbd> key: @ → :. Lighter grey keys have something extra when you hold them. The <kbd>()"</kbd> key: ( → ) → " – brackets close themselves, and ⌫ on an empty () removes both. Hold <kbd>()"</kbd> for a card with quotes, « », # € £ and more.',
     goal: 'Write a question <em>?</em> and an exclamation <em>!</em>', check: v => v.includes('?') && v.includes('!'),
-    demo: async c => { for (const t of ['.', ',', '?', '!', '&']) await tapKey(c, '?', t); for (const t of ['@', ':']) await tapKey(c, '@', t);
+    demo: async c => { for (const t of ['.', ',', '!']) await tapKey(c, '?', t); await holdKey(c, '?', '?'); for (const t of ['@', ':']) await tapKey(c, '@', t);
       for (const t of ['(', ')', '"']) await tapKey(c, 'mode', t); } },
   { id: 'check', icon: '✓', title: 'Spell check',
     how: 'Hold <kbd>↔</kbd> and tap <b>✓ Check</b>. HexSwipe steps through possible mistakes – unknown words, repeated words, its/it\'s, then/than, og/å, de/dem, spacing and missing capitals – and highlights each one in your text. Tap the blue fix, <b>Skip</b>, or <b>+ My word</b>. Where ⏎ sends a message, HexSwipe checks first; press ⏎ again to send anyway.',
     goal: 'Fix this text with the check', prefill: 'Thanks for the the report.its great', check: (v, t) => t.touched && !/the the/i.test(v) && /It/.test(v),
-    demo: async c => { await holdKey(c, '?', '✓'); c.bar('✕ repeated word  ·  Skip 1/3  ·  Done', true); await c.wait(1200); } },
+    demo: async c => { await holdKey(c, 'rspace', '✓ Check'); c.bar('✕ repeated word  ·  Skip 1/3  ·  Done', true); await c.wait(1200); } },
   { id: 'delete', icon: '⌫', title: 'Delete by dragging',
     how: 'Tap <kbd>⌫</kbd> for one letter. Press and drag left to wipe letters as you go – drag back right in the same move to bring them back. Drag up to restore the last thing you deleted.',
     goal: 'Clear this box by dragging left from ⌫', prefill: 'Delete this whole sentence by dragging left from the delete key',

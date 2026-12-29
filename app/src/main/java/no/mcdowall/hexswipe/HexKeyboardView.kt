@@ -35,6 +35,7 @@ interface KeyboardActions {
     fun onRestore()
     fun onEditMenu()                       // hold ↔: copy, cut, paste, clipboard, search, case
     fun onCalcType(text: String)           // calculator: type into the text (a space goes before the first entry)
+    fun onCalcComma()                      // calculator Type mode: , and a quick second tap gives &
     fun onCalcClosed()                     // calculator closed: a space goes after what it typed
     fun onMenu(id: String)
     fun onSpaceDoubleTap()                 // double-tap ↔: cursor (trackpad) mode on
@@ -370,10 +371,10 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             // keys
             val rows = listOf(
                 listOf(if (calcTyping) "␣" else "C", "( )", "%", "÷"),
-                listOf("7", "8", "9", "×"),
+                listOf("1", "2", "3", "×"),               // phone order: 1 2 3 at the top
                 listOf("4", "5", "6", "−"),
-                listOf("1", "2", "3", "+"),
-                listOf("0", ",", "⌫", "=")
+                listOf("7", "8", "9", "+"),
+                listOf(",", "0", "⌫", "=")
             )
             val gridTop = dispBottom + g
             val cellW = (c.width() - g) / 4f
@@ -382,7 +383,8 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 row.forEachIndexed { col, label ->
                     val l = c.left + g + col * cellW
                     val t = gridTop + r * cellH
-                    out += PanelButton(label, "", label, RectF(l, t, l + cellW - g, t + cellH - g))
+                    val shown = if (calcTyping && label == ",") ", &" else label   // Type mode: quick taps , → &
+                    out += PanelButton(label, "", shown, RectF(l, t, l + cellW - g, t + cellH - g))
                 }
             }
         } else {
@@ -496,6 +498,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 "␣" -> actions.onSpace()
                 "( )" -> actions.onCalcType("(")
                 "−" -> actions.onCalcType("-")
+                "," -> actions.onCalcComma()
                 else -> actions.onCalcType(id)
             }
             else -> {
