@@ -104,14 +104,14 @@
     <table>
       <tr><td>Hold</td><td>a, o → hold and slide: capital (just let go), å æ / ø · any other letter → its capital</td></tr>
       <tr><td>Quick taps</td><td>o → oo → ø · a → aa → å → æ</td></tr>
-      <tr><td>. , ! key</td><td>taps: . → , → ! (every page) · hold: ?</td></tr>
+      <tr><td>. ? key</td><td>one tap . · two quick taps ? (every page) · hold and slide: ! or ,</td></tr>
       <tr><td>@: key</td><td>taps: @ → : · hold: "" with the cursor between</td></tr>
       <tr><td>Colours</td><td>lighter grey = something extra on hold or a key to watch (Enter, &amp;(), punctuation) · yellow = space and calculator</td></tr>
       <tr><td>&amp;() key</td><td>taps: &amp; → ( → ) · hold: the symbol page</td></tr>
       <tr><td>Calculator key</td><td>tap: calculator (sum, then Insert) · hold: Ctrl</td></tr>
       <tr><td>Capitals</td><td>flick up on a letter · shift once / twice for caps lock</td></tr>
-      <tr><td>Delete</td><td>tap = one letter · drag left = wipe, back right = undo · drag up = restore</td></tr>
-      <tr><td>↔ space</td><td>drag = move cursor (hold at the edge to keep going) · hold = numbers over the keys (1–4, 5–7, 8 9, 0; spaces around numbers, + and −; . → , and hold for &amp;; £ → € → $; space or a faded key goes back) · double-tap = cursor mode (trackpad)</td></tr>
+      <tr><td>Delete</td><td>tap = one letter · hold still = delete forwards, slowly · drag left = wipe, back right = undo · drag up = restore</td></tr>
+      <tr><td>↔ space</td><td>drag = move cursor (hold at the edge to keep going) · hold = numbers over the keys (1–4, 5–7, 8 9, 0; spaces around numbers, + and −; . → , and hold for &amp;; £ → € → $; space or a faded key goes back) </td></tr>
       <tr><td>Ctrl (hold 🧮)</td><td>C copy · X cut · V paste · A select all · S search · T translate (Norwegian ↔ English, worked out for you) · H highlight · K clipboard · U case · E spell check · drag ↔ = highlight · stays on until you tap a faded key or 🧮</td></tr>
       <tr><td>⚙ (top left)</td><td>quick switches: autocorrect, check before send, spaces round numbers, ignore space brushes · Notes for Claude · all settings</td></tr>
       <tr><td>📖 (top right)</td><td>My words: My details (offered when you type their first letters) and learned words to add, change or remove</td></tr>
@@ -140,7 +140,7 @@ key('f','f',off(2),cy(2),{}); key('h','h',off(3),cy(2),{});
 key('rspace','↔',off(4),cy(2),{cls:'sp',hint:'0–9'}); key('mode','&()',off(5),cy(2),{hint:'#€',cls:'menu'});
 [['z',''],['s',''],['d',''],['n',''],['m',''],['j',''],['k','']].forEach(([k,h],c) => key(k,k,full(c),cy(3),{hint:h}));
 [['x',''],['c',''],['v',''],['b','']].forEach(([k,h],c) => key(k,k,off(c),cy(4),{hint:h}));
-key('?','. , !',off(4),cy(4),{cls:'punct',hint:'?'}); key('enter','⏎',off(5),cy(4),{cls:'en',hint:'😊'});
+key('?','. ?',off(4),cy(4),{cls:'punct',hint:'!,'}); key('enter','⏎',off(5),cy(4),{cls:'en',hint:'🔎'});
 key('shift','⇧',0.25*S,cy(2),{edge:true}); key('del','⌫',6.75*S,cy(2),{edge:true});
 key('settings','⚙',0.25*S,cy(0),{edge:true}); key('words','📖',6.75*S,cy(0),{edge:true});
 const W = 7 * S, H = BAR + (4 * ROW + 2 * R) * S + 4;
@@ -291,9 +291,9 @@ const LESSONS = [
     demo: async c => { c.lang('NO'); await choose(c, 'a', ['A', 'å', 'æ'], 1); await choose(c, 'a', ['A', 'å', 'æ'], 2);
       for (const t of ['o', 'oo', 'ø']) await tapKey(c, 'o', t); c.bar('blåbær  ·  ø'); } },
   { id: 'punct', icon: '❗', title: 'Punctuation and brackets',
-    how: 'The lighter grey <kbd>. , !</kbd> key (left of <kbd>⏎</kbd>, on every page): one tap <kbd>.</kbd> two quick taps <kbd>,</kbd> three <kbd>!</kbd>; hold it for <kbd>?</kbd>. The <kbd>@:</kbd> key: @ → :, and hold it for a pair of speech marks with the cursor inside. The <kbd>&amp;()</kbd> key: &amp; → ( → ). &amp; always gets a space either side; brackets close themselves, and ⌫ on an empty () removes both. Hold <kbd>&amp;()</kbd> for the symbol page. Lighter grey keys have something extra when you hold them.',
+    how: 'The lighter grey <kbd>. ?</kbd> key (left of <kbd>⏎</kbd>, on every page): one tap <kbd>.</kbd>, two quick taps <kbd>?</kbd>. Hold it and slide for <kbd>!</kbd> or <kbd>,</kbd>. The <kbd>@:</kbd> key: @ → :, and hold it for a pair of speech marks with the cursor inside. The <kbd>&amp;()</kbd> key: &amp; → ( → ). &amp; always gets a space either side; brackets close themselves, and ⌫ on an empty () removes both. Hold <kbd>&amp;()</kbd> for the symbol page. Lighter grey keys have something extra when you hold them.',
     goal: 'Write a question <em>?</em> and an exclamation <em>!</em>', check: v => v.includes('?') && v.includes('!'),
-    demo: async c => { for (const t of ['.', ',', '!']) await tapKey(c, '?', t); await holdKey(c, '?', '?'); for (const t of ['@', ':']) await tapKey(c, '@', t);
+    demo: async c => { for (const t of ['.', '?']) await tapKey(c, '?', t); await choose(c, '?', ['!', ','], 1); for (const t of ['@', ':']) await tapKey(c, '@', t);
       await holdKey(c, '@', '""'); for (const t of ['&', '(', ')']) await tapKey(c, 'mode', t); } },
   { id: 'check', icon: '✓', title: 'Spell check',
     how: 'Hold the calculator key (Ctrl) and tap <kbd>E</kbd>. HexSwipe steps through possible mistakes – unknown words, repeated words, its/it\'s, then/than, og/å, de/dem, spacing and missing capitals – and highlights each one in your text. Tap the blue fix, <b>Skip</b>, or <b>+ My word</b>. Where ⏎ sends a message, HexSwipe checks first; press ⏎ again to send anyway.',
@@ -317,15 +317,13 @@ const LESSONS = [
     check: v => /MAKE ME SHOUT/.test(v),
     demo: async c => { await holdKey(c, 'calc', 'Ctrl'); for (const [k, t] of [['a', '▦'], ['u', '🔠'], ['u', '🔠']]) await tapKey(c, k, t); c.bar('MAKE ME SHOUT'); await c.wait(900); } },
   { id: 'cursor', icon: '↔️', title: 'Move the cursor',
-    how: 'Drag along the ↔ space bar to move the cursor letter by letter. Hold at the screen edge to keep it moving (it speeds up). Or double-tap ↔: the whole keyboard becomes a trackpad – across for letters, up and down for lines – until you double-tap again.',
+    how: 'Drag along the ↔ space bar to move the cursor letter by letter. Hold at the screen edge to keep it moving (it speeds up).',
     goal: 'Turn it into <em>Hello big world</em>', prefill: 'Hello world', check: v => /hello big world/i.test(v),
     demo: async c => { c.put('rspace'); c.press('rspace'); await c.wait(200); c.bar('◀ cursor');
       await c.move('rspace', { x: KEYS.rspace.x - 1.6 * S, y: KEYS.rspace.y }, 900);
       await c.move({ x: KEYS.rspace.x - 1.6 * S, y: KEYS.rspace.y }, { x: KEYS.rspace.x + 0.8 * S, y: KEYS.rspace.y }, 700);
       c.bar('cursor ▶'); c.press('rspace', false); c.lift(); await c.wait(500);
-      await tapKey(c, 'rspace'); await tapKey(c, 'rspace'); c.bar('↔ cursor mode: drag anywhere');
-      c.put({ x: 3.5 * S, y: cy(2) }); await c.move({ x: 3.5 * S, y: cy(2) }, { x: 2 * S, y: cy(1) }, 600);
-      await c.move({ x: 2 * S, y: cy(1) }, { x: 5 * S, y: cy(3) }, 700); c.lift(); } },
+    } },
   { id: 'calc', icon: '🧮', title: 'Pocket calculator',
     how: 'Anywhere in your text, type <kbd>=</kbd> and a sum – the calculator pad in Type mode gives you the numbers, + − × ÷ and =. Tap the blue answer in the bar.',
     goal: 'Work out <em>=125*12</em> and tap the answer', check: v => /1500/.test(v),

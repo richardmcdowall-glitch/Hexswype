@@ -11,16 +11,17 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | o / a | quick taps | o → oo → ø · a → aa → å → æ |
 | @: key (far left of the middle row) | quick taps / hold | @ → : / a pair of speech marks with the cursor between |
 | a / o | hold, then slide sideways, release | A å æ / O ø |
-| Lighter grey . , ! key (left of Enter, every page) | quick taps / hold | . → , → ! / ? |
+| Lighter grey . ? key (left of Enter, every page) | quick taps / hold | one tap . , two ? / hold and slide for ! or , |
 | Letters | slide across 2+ keys | swipe-typed word |
 | Delete key | tap | delete one letter (straight after an autocorrection: undo it) |
+| Delete key | hold still | delete the letters after the cursor, one at a time, slowly |
 | Delete key | press and drag left | delete letters live, faster the further you go; drag back right in the same stroke to put them back |
 | Symbol page | | all symbols, no digits (numbers come from the pad) |
 | Delete key | drag up | restore the last deleted text |
 | Space (yellow) | tap | space (very short or sliding brushes are ignored – switch in ⚙) |
-| Colours | | lighter grey keys have something extra on hold (&() card, ? on the punctuation key, Enter); yellow = space and calculator |
+| Colours | | lighter grey keys have something extra on hold (&() card, ! and , on the punctuation key, review on Enter); yellow = space and calculator |
 | Calculator key (yellow) | tap / hold | tap: calculator – work out a sum, then Insert · hold: Ctrl (see below) |
-| Right space (↔) | drag left or right | move the cursor; hold at the screen edge to keep it moving (speeds up). Hold: numbers drawn over the keys – 1 – 4 on the top row, 5 – 7 below, 8 9 in the middle row, 0 under that, with + − × / % ( ) = and a £ → € → $ key; the other keys fade. Numbers, + and − get a space either side (switch in ⚙); the . , key gives . then , on a quick second tap, and & on hold. Space or any faded key goes back to letters. Boxes that want a number open it by themselves. Double-tap: cursor mode – the whole keyboard is a trackpad; double-tap again to finish |
+| Right space (↔) | drag left or right | move the cursor; hold at the screen edge to keep it moving (speeds up). Hold: numbers drawn over the keys – 1 – 4 on the top row, 5 – 7 below, 8 9 in the middle row, 0 under that, with + − × / % ( ) = and a £ → € → $ key; the other keys fade. Numbers, + and − get a space either side (switch in ⚙); the . , key gives . then , on a quick second tap, and & on hold. Space or any faded key goes back to letters. Boxes that want a number open it by themselves. |
 | Calculator | type =sum, e.g. =125*12 or =1500*1,25 | answer in the bar; tap it to replace the sum, or the second option to keep "sum = answer". Works with + - * / × ÷ ^ % and brackets |
 | Ctrl (hold 🧮, other thumb taps a key; or hold, let go, then tap) | C X V A S T H K U E | copy, cut, paste, select all, web search, translate (detects Norwegian or English and turns it into the other; on the phone, language packs download once), highlight word (again = next word too), clipboard history (last 10), change case, spell check. Shortcut keys show their symbols; the rest fade. Ctrl stays on after you let go, so several shortcuts can follow each other; drag along ↔ to highlight text; tap a faded key (nothing is typed) or 🧮 to go back |
 | ⚙ (top left) | tap | quick settings over the keys: autocorrect, check before sending, spaces round numbers, ignore space brushes; My words, Notes for Claude, all settings, guide |

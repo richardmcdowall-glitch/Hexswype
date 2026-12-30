@@ -107,10 +107,10 @@ object HexLayout {
     private fun split(top: String, bottom: String, x: Float, row: Int, hold: String? = null) =
         Key(KType.SPLIT, bottom, x, cy(row), hold = hold, top = top, bottom = bottom)
 
-    /** Punctuation key (left of Enter on every page): taps cycle . → , → !, hold = ?. */
-    private fun punctKey() = Key(KType.CHAR, PUNCT_CYCLE_KEY, offX(4), cy(4), hold = "?")
+    /** Punctuation key (left of Enter on every page): one tap . , two ? ; hold for ! or , (slide). */
+    private fun punctKey() = Key(KType.CHAR, PUNCT_CYCLE_KEY, offX(4), cy(4), hold = "!", alts = listOf(","))
 
-    const val PUNCT_CYCLE_KEY = ".,!"
+    const val PUNCT_CYCLE_KEY = ".?"
 
     /** ⚙ settings (top left) and 📖 My words (top right) in the edge gaps of the top row, like ⇧ and ⌫. */
     private fun corners(k: MutableList<Key>) {
@@ -143,7 +143,7 @@ object HexLayout {
      * Letters with hold characters: letter, double letter, then the hold characters.
      */
     fun tapCycle(k: Key): List<String>? = when {
-        k.label == PUNCT_CYCLE_KEY -> listOf(".", ",", "!")
+        k.label == PUNCT_CYCLE_KEY -> listOf(".", "?")
         k.label == AT_CYCLE_KEY -> listOf("@", ":")
         k.label == BRACKET_KEY -> listOf("&", "(", ")")
         k.type == KType.LETTER && k.hold != null ->

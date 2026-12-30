@@ -283,7 +283,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         calcTyped = false
         emojiQuery = null
         stopReview()
-        if (::view.isInitialized) { view.emojiSearch = null; view.emojiHits = emptyList(); view.menuPage = 0; view.handwriting = false; view.padMode = 0; view.floatCard = 0; view.numPad = false; view.ctrl = 0 }
+        if (::view.isInitialized) { view.emojiSearch = null; view.emojiHits = emptyList(); view.menuPage = 0; view.handwriting = false; view.floatCard = 0; view.numPad = false; view.ctrl = 0 }
         if (unsaved > 0) saveLearning()
     }
 
@@ -1077,28 +1077,13 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         refreshTyping()
     }
 
-    // ---------------------------------------------------------------- cursor mode (double-tap ↔)
-
-    override fun onSpaceDoubleTap() {
+    /** Hold ⌫ still: the letter after the cursor goes (repeats slowly). */
+    override fun onDeleteForward() {
         val ic = currentInputConnection ?: return
-        // the first tap typed a space: take it back
-        if (ic.getTextBeforeCursor(1, 0)?.toString() == " ") ic.deleteSurroundingText(1, 0)
+        stopProof()
         commitComposing()
         lastCorrection = null
-        spaceJustTyped = false
-        lastSpace = 0
-        view.padMode = 1
-        view.barMessage = "↔ Cursor mode – double-tap to finish"
-    }
-
-    override fun onPadMove(dx: Int, dy: Int) {
-        repeat(kotlin.math.abs(dx)) { sendDownUpKeyEvents(if (dx < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT) }
-        repeat(kotlin.math.abs(dy)) { sendDownUpKeyEvents(if (dy < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN) }
-    }
-
-    override fun onPadEnd() {
-        view.padMode = 0
-        view.barMessage = null
+        ic.deleteSurroundingText(0, 1)
         refreshTyping()
     }
 
