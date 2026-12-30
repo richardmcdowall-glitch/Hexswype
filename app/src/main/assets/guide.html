@@ -106,7 +106,7 @@
       <tr><td>Quick taps</td><td>o → oo → ø · a → aa → å → æ</td></tr>
       <tr><td>. , ! key</td><td>taps: . → , → ! (every page) · hold: ?</td></tr>
       <tr><td>@: key</td><td>taps: @ → : · hold: "" with the cursor between</td></tr>
-      <tr><td>Colours</td><td>lighter grey = something extra on hold (Enter, &amp;(), punctuation) · yellow = space and calculator</td></tr>
+      <tr><td>Colours</td><td>lighter grey = something extra on hold or a key to watch (Enter, &amp;(), punctuation) · yellow = space and calculator</td></tr>
       <tr><td>&amp;() key</td><td>taps: &amp; → ( → ) · hold: the symbol page</td></tr>
       <tr><td>Calculator key</td><td>tap: calculator (sum, then Insert) · hold: Ctrl</td></tr>
       <tr><td>Capitals</td><td>flick up on a letter · shift once / twice for caps lock</td></tr>
@@ -115,10 +115,10 @@
       <tr><td>Ctrl (hold 🧮)</td><td>C copy · X cut · V paste · A select all · S search · T translate (Norwegian ↔ English, worked out for you) · H highlight · K clipboard · U case · E spell check · other keys fade</td></tr>
       <tr><td>⚙ (top left)</td><td>quick switches: autocorrect, check before send, spaces round numbers, ignore space brushes · Notes for Claude · all settings</td></tr>
       <tr><td>📖 (top right)</td><td>My words: My details (offered when you type their first letters) and learned words to add, change or remove</td></tr>
-      <tr><td>Bar</td><td>🪶 tap = handwriting, hold = voice · EN/NO language · blue word = autocorrect (delete undoes)</td></tr>
+      <tr><td>Bar</td><td>🪶 tap = handwriting, hold = voice · language button EN → NO → 😊 · blue word = autocorrect (delete undoes)</td></tr>
       <tr><td>Calculator in text</td><td>=125*12 → tap the answer</td></tr>
       <tr><td>Brackets</td><td>( gives () · ) steps over · ⌫ removes an empty pair</td></tr>
-      <tr><td>Hold Enter</td><td>emoji in the bar · type to search · ▦ = all emoji</td></tr>
+      <tr><td>😊 (language button)</td><td>emoji in the bar · type to search · ▦ = all emoji · language button or ABC = back to the keyboard</td></tr>
       <tr><td>Sending</td><td>where ⏎ sends, HexSwipe checks spelling first · ⏎ again sends anyway</td></tr>
     </table>
   </details>
@@ -327,9 +327,9 @@ const LESSONS = [
     demo: async c => { await tapKey(c, 'calc', '🖩'); c.bar('=125×12'); await c.wait(700);
       c.bar('= 1500', true); await c.wait(600); } },
   { id: 'emoji', icon: '😊', title: 'Emoji',
-    how: 'Hold <kbd>⏎</kbd>: your recent emoji appear in the bar. Type a word (heart, laugh, kaffe, takk…) and the bar shows matches; tap one to add it. Tap <b>▦</b> at the end of the bar for all emoji by page. ⏎ or tapping your search word stops.',
+    how: 'Tap the language button (top right of the bar) until it shows 😊 – EN → NO → 😊. Your recent emoji appear in the bar. Type a word (heart, laugh, kaffe, takk…) and the bar shows matches; tap one to add it, and you stay in 😊 for the next. Tap your search word to clear it. Tap <b>▦</b> for all emoji by page. Tap the language button again (or ABC on the emoji page) to go back to the keyboard.',
     goal: 'Add any emoji', check: v => emojiRe.test(v),
-    demo: async c => { await holdKey(c, 'enter', '😊');
+    demo: async c => { c.lang('NO'); await c.wait(400); c.lang('😊');
       c.bar('😀 😂 🥰 👍 🎉 ❤️'); await c.wait(900); } },
   { id: 'voice', icon: '🎤', title: 'Voice typing',
     how: 'Hold 🪶 at the left of the bar and speak; it turns into 🎤 while listening – tap it to stop. EN / NO picks the language.',

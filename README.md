@@ -18,10 +18,9 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | Symbol page | | all symbols, no digits (numbers come from the pad) |
 | Delete key | drag up | restore the last deleted text |
 | Space (yellow) | tap | space (very short or sliding brushes are ignored – switch in ⚙) |
-| Colours | | lighter grey keys have something extra on hold (&() card, ? on the punctuation key, emoji on Enter – Enter shows a small 😊); yellow = space and calculator |
+| Colours | | lighter grey keys have something extra on hold (&() card, ? on the punctuation key, Enter); yellow = space and calculator |
 | Calculator key (yellow) | tap / hold | tap: calculator – work out a sum, then Insert · hold: Ctrl (see below) |
 | Right space (↔) | drag left or right | move the cursor; hold at the screen edge to keep it moving (speeds up). Hold: numbers drawn over the keys – 1 – 4 on the top row, 5 – 7 below, 8 9 in the middle row, 0 under that, with + − × / % ( ) = and a £ → € → $ key; the other keys fade. Numbers, + and − get a space either side (switch in ⚙); the . , key gives . then , on a quick second tap, and & on hold. Space or any faded key goes back to letters. Boxes that want a number open it by themselves. Double-tap: cursor mode – the whole keyboard is a trackpad; double-tap again to finish |
-| Enter | hold | emoji search: recent emoji in the bar, type a word (English or Norwegian everyday words) for matches, tap one; ▦ opens all emoji by page |
 | Calculator | type =sum, e.g. =125*12 or =1500*1,25 | answer in the bar; tap it to replace the sum, or the second option to keep "sum = answer". Works with + - * / × ÷ ^ % and brackets |
 | Ctrl (hold 🧮, other thumb taps a key; or hold, let go, then tap) | C X V A S T H K U E | copy, cut, paste, select all, web search, translate (detects Norwegian or English and turns it into the other; on the phone, language packs download once), highlight word (again = next word too), clipboard history (last 10), change case, spell check. Shortcut keys show their symbols; the rest fade |
 | ⚙ (top left) | tap | quick settings over the keys: autocorrect, check before sending, spaces round numbers, ignore space brushes; My words, Notes for Claude, all settings, guide |
@@ -29,7 +28,7 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | Shift | tap / double tap | next letter capital / caps lock |
 | Suggestion bar | tap a word | swap the swiped word |
 | Suggestion bar, left end | 🪶 tap / hold | handwriting pad (Google ML Kit, on-device) / voice typing (follows EN/NO) |
-| Suggestion bar, right end | EN / NO | which language ranks first (both are always active) |
+| Suggestion bar, right end | EN → NO → 😊 | which language ranks first (both are always active); 😊 = emoji: recent emoji in the bar, type a word (English or Norwegian everyday words) for matches, tap one; ▦ opens all emoji by page; tap the button again (or ABC) to go back to the keyboard |
 | &() key (right of the right space) | quick taps / hold | & → ( → ) / the symbol page |
 | & | anywhere | always typed with a space before and after |
 | Brackets | ( [ { | close themselves; typing the closing one steps over it; ⌫ on an empty pair removes both |

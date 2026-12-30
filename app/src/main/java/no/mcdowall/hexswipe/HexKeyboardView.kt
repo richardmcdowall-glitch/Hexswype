@@ -51,9 +51,8 @@ interface KeyboardActions {
     fun onSymbols()
     fun onMoreSymbols()
     fun onLetters()
-    fun onEmojiPanel()
     fun onEmoji(emoji: String)
-    fun onEmojiSearchEnd()
+    fun onEmojiClear()                     // tap the search word in the bar: clear it
     fun onEmojiGrid()                      // ▦ at the end of the search bar: all emoji
     fun onCandidate(index: Int)
     fun onLanguage()
@@ -161,10 +160,6 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private val inkPath = Path()
     private val sendInk = Runnable {
         if (strokes.isNotEmpty()) actions.onInk(strokes.map { it.toFloatArray() }, width.toFloat(), inkBottom() - barH)
-    }
-    private var enterArmed = false
-    private val enterHold = Runnable {
-        if (mode == Mode.KEY) { enterArmed = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
     }
 
     fun clearInk() {
@@ -420,6 +415,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         keyPaint.style = Paint.Style.FILL
         val size = textPaint.textSize
         val pressedId = floatTarget?.id
+        val round = CornerPathEffect(0.14f * u)          // soft corners on the hex keys
         for (b in floatButtons()) {
             val r = b.rect
             if (b.id == "display") {
@@ -436,7 +432,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 b.id == "insert" -> Color.rgb(48, 48, 56)
                 else -> cKey
             }
-            wideHex(r); canvas.drawPath(hexPath, keyPaint)          // calculator keys are hexes too
+            wideHex(r); keyPaint.pathEffect = round; canvas.drawPath(hexPath, keyPaint); keyPaint.pathEffect = null   // rounded hexes
             textPaint.textSize = if (b.label.length > 3) 0.26f * u else 0.36f * u
             textPaint.color = if (b.id == "=") Color.rgb(30, 24, 6) else Color.WHITE
             canvas.drawText(b.label, r.centerX(), r.centerY() - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
@@ -952,8 +948,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 textPaint.textSize = letterSize
             }
             KType.ENTER -> {
-                canvas.drawText(k.label, cx, base + 0.06f * u, textPaint)
-                canvas.drawText("😊", cx, cy - 0.2f * u, smallPaint)      // hold = emoji
+                canvas.drawText(k.label, cx, base, textPaint)
             }
             KType.SPACE -> {
                 textPaint.textSize = 0.36f * u
@@ -1081,7 +1076,6 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         mode = if (k.type == KType.DELETE) Mode.DELETE else Mode.KEY
         if (k.type == KType.SPACE && !numPad) uiHandler.postDelayed(spaceHold, holdMs + 100L)
-        if (k.type == KType.ENTER) uiHandler.postDelayed(enterHold, holdMs + 100L)
         if (k.type == KType.LETTER || k.type == KType.CHAR || k.type == KType.SPLIT || k.type == KType.MODE || k.type == KType.CALC) {
             uiHandler.postDelayed(longPress, holdMs)
         }
@@ -1259,7 +1253,6 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                     }
                     padFromSpace && k.type == KType.SPACE -> Unit      // the hold opened the pad: no space
                     latched -> { ctrl = 0; if (k.type != KType.CALC) ctrlKey(k) }
-                    enterArmed -> actions.onEmojiPanel()
                     else -> tap(k)
                 }
             }
@@ -1351,7 +1344,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             val (qW, cell, gridX) = emojiBarLayout(areaL, width - langW - padX - areaL, q)
             when {
                 x >= gridX -> actions.onEmojiGrid()
-                x < areaL + qW -> actions.onEmojiSearchEnd()               // tap what you typed: stop searching
+                x < areaL + qW -> actions.onEmojiClear()                   // tap what you typed: clear it
                 else -> emojiHits.getOrNull(((x - areaL - qW) / cell).toInt())?.let { actions.onEmoji(it) }
             }
             return
@@ -1366,8 +1359,6 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         uiHandler.removeCallbacks(quillHold)
         uiHandler.removeCallbacks(longPress)
         uiHandler.removeCallbacks(spaceHold)
-        uiHandler.removeCallbacks(enterHold)
-        enterArmed = false
         padFromSpace = false
         mode = Mode.NONE
         pointerId = -1

@@ -309,7 +309,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         }
         view.emojiRecents = recentEmoji
         view.emojiMode = emoji
-        view.languageLabel = if (norwegian) "NO" else "EN"
+        view.languageLabel = if (emojiOn()) "😊" else if (norwegian) "NO" else "EN"
         view.shiftState = if (symbols) 0 else shift
         view.candidates = options
         view.highlightFirst = false
@@ -693,7 +693,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onSpace() {
-        if (emojiQuery != null) { emojiType(" "); return }
+        if (!emojiQuery.isNullOrEmpty()) { emojiType(" "); return }
         stopProof()
         val ic = currentInputConnection ?: return
         lastCorrection = null
@@ -733,7 +733,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onDeleteTap() {
-        emojiQuery?.let { q -> if (q.isEmpty()) onEmojiSearchEnd() else { emojiQuery = q.dropLast(1); showEmojiHits() }; return }
+        emojiQuery?.let { q -> if (q.isNotEmpty()) { emojiQuery = q.dropLast(1); showEmojiHits(); return } }   // empty search: ⌫ deletes as usual
         stopProof()
         val ic = currentInputConnection ?: return
         spaceJustTyped = false
@@ -820,7 +820,6 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onEnter() {
-        if (emojiQuery != null) { onEmojiSearchEnd(); return }
         val ic = currentInputConnection ?: return
         lastCorrection = null
         spaceJustTyped = false
@@ -871,19 +870,31 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
 
     override fun onLetters() {
         symbols = false
+        if (emojiOn()) { leaveEmoji(); if (norwegian) { toggleLanguage(); updateAutoCaps(); return } }   // ABC on the emoji panel: back to EN
         emoji = false
         applyLayout()
         updateAutoCaps()
         refreshTyping()
     }
 
-    /** Hold ⏎: emoji search straight away – your recent emoji in the bar, type to find others, ▦ for all. */
-    override fun onEmojiPanel() {
+    /** 😊 is the third "language" (EN → NO → 😊): emoji search – recent emoji in the bar, type to find others, ▦ for all. */
+    private fun emojiOn() = emojiQuery != null || emoji
+
+    private fun startEmoji() {
         commitComposing()
         lastCorrection = null
         spaceJustTyped = false
         emojiQuery = ""
         showEmojiHits()
+        applyLayout()
+    }
+
+    /** Back to the keyboard from 😊 (language key, or ABC on the emoji panel). */
+    private fun leaveEmoji() {
+        emojiQuery = null
+        view.emojiSearch = null
+        view.emojiHits = emptyList()
+        emoji = false
     }
 
     override fun onEmojiGrid() {
@@ -903,11 +914,11 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         }
     }
 
-    override fun onEmojiSearchEnd() {
-        emojiQuery = null
-        view.emojiSearch = null
-        view.emojiHits = emptyList()
-        refreshTyping()
+    /** Tap what you've typed in the bar: clear the search. */
+    override fun onEmojiClear() {
+        if (emojiQuery == null) return
+        emojiQuery = ""
+        showEmojiHits()
     }
 
     private fun emojiType(text: String) {
@@ -925,7 +936,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onEmoji(emoji: String) {
-        if (emojiQuery != null) onEmojiSearchEnd()
+        if (emojiQuery != null) { emojiQuery = ""; showEmojiHits() }      // stay in 😊 for the next one
         val ic = currentInputConnection ?: return
         commitComposing()
         lastCorrection = null
@@ -936,9 +947,16 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         // keep the current page in place; recents refresh next time the panel opens
     }
 
+    /** The language key cycles EN → NO → 😊 → EN. */
     override fun onLanguage() {
         stopProof()
         commitComposing()
+        if (!emojiOn() && norwegian) { startEmoji(); return }      // NO → 😊
+        if (emojiOn()) { leaveEmoji(); if (!norwegian) { applyLayout(); refreshTyping(); return } }   // 😊 → EN
+        toggleLanguage()
+    }
+
+    private fun toggleLanguage() {
         norwegian = !norwegian
         prefs().edit().putBoolean("norwegian", norwegian).apply()
         lastCorrection = null
