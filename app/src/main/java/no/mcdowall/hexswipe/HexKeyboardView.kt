@@ -1045,8 +1045,8 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 textPaint.color = cOnYellow
                 val grey = smallPaint.color
                 smallPaint.color = cOnYellow
-                canvas.drawText(if (numPad) "ABC" else if (ctrl > 0) "↔ select" else "↔", cx, mid - 0.08f * u, textPaint)   // drag: cursor · hold: numbers
-                if (!numPad && ctrl == 0) canvas.drawText("0–9", cx, cy + 0.27f * u, smallPaint)   // hold: numbers
+                canvas.drawText(if (numPad) "ABC" else "↔", cx, mid - 0.08f * u, textPaint)   // drag: cursor · hold: numbers
+                if (!numPad) canvas.drawText(if (ctrl > 0) "select" else "0–9", cx, cy + 0.27f * u, smallPaint)   // Ctrl: drag highlights · else hold: numbers
                 smallPaint.color = grey
                 textPaint.color = Color.WHITE
                 textPaint.textSize = letterSize
