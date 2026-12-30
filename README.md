@@ -19,11 +19,11 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | Delete key | drag up | restore the last deleted text |
 | Space (yellow) | tap | space (very short or sliding brushes are ignored – switch in ⚙) |
 | Colours | | lighter grey keys have something extra on hold (&() card, ? on the punctuation key, emoji on Enter – Enter shows a small 😊); yellow = space and calculator |
-| Calculator key (yellow) | tap / hold | tap: numbers drawn over the keys 1 – 4 on the top row, 5 – 7 below, 8 9 in the middle row, 0 under that, with + − × / % ( ) = and a £ → € → $ key; the other keys fade. Numbers, + and − get a space either side (switch in ⚙); the . , key gives . then , on a quick second tap, and & on hold; tap ABC or any faded key to go back. Boxes that want a number open it by themselves, without the spaces · hold: calculator – work out a sum, then Insert |
-| Right space (↔) | drag left or right | move the cursor; hold at the screen edge to keep it moving (speeds up). Hold: Ctrl (see below). Double-tap: cursor mode – the whole keyboard is a trackpad; double-tap again to finish |
+| Calculator key (yellow) | tap / hold | tap: calculator – work out a sum, then Insert · hold: Ctrl (see below) |
+| Right space (↔) | drag left or right | move the cursor; hold at the screen edge to keep it moving (speeds up). Hold: numbers drawn over the keys – 1 – 4 on the top row, 5 – 7 below, 8 9 in the middle row, 0 under that, with + − × / % ( ) = and a £ → € → $ key; the other keys fade. Numbers, + and − get a space either side (switch in ⚙); the . , key gives . then , on a quick second tap, and & on hold. Space or any faded key goes back to letters. Boxes that want a number open it by themselves. Double-tap: cursor mode – the whole keyboard is a trackpad; double-tap again to finish |
 | Enter | hold | emoji search: recent emoji in the bar, type a word (English or Norwegian everyday words) for matches, tap one; ▦ opens all emoji by page |
 | Calculator | type =sum, e.g. =125*12 or =1500*1,25 | answer in the bar; tap it to replace the sum, or the second option to keep "sum = answer". Works with + - * / × ÷ ^ % and brackets |
-| Ctrl (hold ↔, other thumb taps a key; or hold, let go, then tap) | C X V A S T H K U E | copy, cut, paste, select all, web search, translate (detects Norwegian or English and turns it into the other; on the phone, language packs download once), highlight word (again = next word too), clipboard history (last 10), change case, spell check. Shortcut keys show their symbols; the rest fade |
+| Ctrl (hold 🧮, other thumb taps a key; or hold, let go, then tap) | C X V A S T H K U E | copy, cut, paste, select all, web search, translate (detects Norwegian or English and turns it into the other; on the phone, language packs download once), highlight word (again = next word too), clipboard history (last 10), change case, spell check. Shortcut keys show their symbols; the rest fade |
 | ⚙ (top left) | tap | quick settings over the keys: autocorrect, check before sending, spaces round numbers, ignore space brushes; My words, Notes for Claude, all settings, guide |
 | 📖 (top right) | tap | My words in the app: My details (name, address, email, phone…) offered in the bar when you type their first two letters, and learned words to add, change or remove |
 | Shift | tap / double tap | next letter capital / caps lock |
@@ -33,7 +33,7 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | &() key (right of the right space) | quick taps / hold | & → ( → ) / the symbol page |
 | & | anywhere | always typed with a space before and after |
 | Brackets | ( [ { | close themselves; typing the closing one steps over it; ⌫ on an empty pair removes both |
-| Spell check | Ctrl + E (hold ↔, tap E) | steps through unknown words, repeated words, EN/NO mix-ups (its/it's, then/than, could of, og/å, de/dem, når/da), spacing, missing capitals, unclosed brackets/quotes: tap the fix, Skip, or + My word. Runs on the phone |
+| Spell check | Ctrl + E (hold 🧮, tap E) | steps through unknown words, repeated words, EN/NO mix-ups (its/it's, then/than, could of, og/å, de/dem, når/da), spacing, missing capitals, unclosed brackets/quotes: tap the fix, Skip, or + My word. Runs on the phone |
 | Notes for Claude | app → 📝 | write down changes you want; Send shares them with the build number |
 | Enter where it sends | tap | checks spelling first if anything looks wrong; tap ⏎ again to send anyway (switch off in settings) |
 

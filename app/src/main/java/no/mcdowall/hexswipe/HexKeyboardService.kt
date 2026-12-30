@@ -1113,7 +1113,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         onText(text)
     }
 
-    /** Number pad overlay (tap 🧮). */
+    /** Number pad overlay (hold ↔). */
     override fun onNumKey(p: String) {
         when (p) {
             ".," -> padComma()
@@ -1192,7 +1192,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         updateAutoCaps()
     }
 
-    /** Ctrl shortcuts (hold ↔ + letter). */
+    /** Ctrl shortcuts (hold 🧮 + letter). */
     override fun onCtrl(id: String) {
         stopProof()
         commitComposing()

@@ -119,8 +119,8 @@ object HexLayout {
     }
 
     /**
-     * Tap 🧮: the number pad drawn over the letter keys (label → what it types), phone order.
-     * Keys not listed fade out (tapping one goes back to letters), apart from 🧮 (ABC), space, ⌫, ⏎ and punctuation.
+     * Hold ↔: the number pad drawn over the letter keys (label → what it types), phone order.
+     * Keys not listed fade out (tapping one goes back to letters), apart from 🧮 (calculator), space (ABC), ⌫, ⏎ and punctuation.
      */
     val PAD = mapOf(
         "w" to "+", "e" to "1", "t" to "2", "y" to "3", "i" to "4", "o" to "−",     // 1 – 4
@@ -129,7 +129,7 @@ object HexLayout {
         "s" to "%", "d" to ".,", "n" to "0", "m" to "="   // 0
     )
 
-    /** Hold the space bar for Ctrl: these letters become shortcuts (id, symbol); the rest type as usual. */
+    /** Hold 🧮 for Ctrl: these letters become shortcuts (id, symbol); the rest type as usual. */
     val CTRL = mapOf(
         "c" to ("copy" to "📋"), "x" to ("cut" to "✂️"), "v" to ("paste" to "📥"), "a" to ("selectall" to "▦"),
         "s" to ("search" to "🔍"), "t" to ("translate" to "🌐"),
