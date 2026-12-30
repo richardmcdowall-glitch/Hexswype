@@ -14,7 +14,7 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | Lighter grey . ? key (left of Enter, every page) | quick taps / hold | one tap . , two ? / hold and slide for ! or , |
 | Letters | slide across 2+ keys | swipe-typed word |
 | Delete key | tap | delete one letter (straight after an autocorrection: undo it) |
-| Delete key | hold still | delete the letters after the cursor, one at a time, slowly |
+| Delete key | hold still | delete the letters after the cursor slowly, up to the end of the word; slide left (the other way) to put them back |
 | Delete key | press and drag left | delete letters live, faster the further you go; drag back right in the same stroke to put them back |
 | Symbol page | | all symbols, no digits (numbers come from the pad) |
 | Delete key | drag up | restore the last deleted text |

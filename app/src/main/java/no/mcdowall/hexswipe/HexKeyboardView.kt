@@ -43,7 +43,8 @@ interface KeyboardActions {
     fun onCalcAmp()                        // number pad: hold . , for &
     fun onCalcClosed()                     // number pad closed: a space goes after what it typed
     fun onMenu(id: String)
-    fun onDeleteForward()                  // hold ⌫ still: delete the letter after the cursor (repeats slowly)
+    fun onDeleteForward(first: Boolean): Boolean   // hold ⌫ still: delete the next letter; false at the end of the word
+    fun onDeleteForwardCancel()            // slide back the other way: put them back
     fun onInk(strokes: List<FloatArray>, width: Float, height: Float)
     fun onHandwritingKey(id: String)
     fun onEnter()
@@ -149,14 +150,14 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     // ---- touch state ----
     private enum class Mode { NONE, KEY, SWIPE, SPACE_DRAG, DELETE, DELETE_DRAG, DELETE_FWD, DONE, BAR, CHOOSER, EMOJI, PANEL, INK, FLOAT }
 
-    // hold ⌫ without moving: delete forwards, slowly
+    // hold ⌫ without moving: delete forwards, slowly, to the end of the word; slide left to undo it
     private val deleteHold = object : Runnable {
         override fun run() {
             if (mode != Mode.DELETE && mode != Mode.DELETE_FWD) return
+            val first = mode == Mode.DELETE
             mode = Mode.DELETE_FWD
             performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-            actions.onDeleteForward()
-            uiHandler.postDelayed(this, 320)
+            if (actions.onDeleteForward(first)) uiHandler.postDelayed(this, 320)
         }
     }
 
@@ -1202,6 +1203,13 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             }
             KType.DELETE -> {
                 // drag left: delete letters live; drag back right (same stroke) puts them back
+                if (mode == Mode.DELETE_FWD && dx < -0.3f) {
+                    // slid back the other way: cancel the forward delete
+                    uiHandler.removeCallbacks(deleteHold)
+                    actions.onDeleteForwardCancel()
+                    mode = Mode.DONE
+                    return
+                }
                 if (mode == Mode.DELETE && (dx < -0.15f || dy < -0.45f)) { mode = Mode.DELETE_DRAG; uiHandler.removeCallbacks(deleteHold) }
                 if (mode == Mode.DELETE_DRAG) {
                     val n = if (dx < 0f) charsFor(-dx) else 0

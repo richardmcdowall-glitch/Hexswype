@@ -1077,13 +1077,35 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         refreshTyping()
     }
 
-    /** Hold ⌫ still: the letter after the cursor goes (repeats slowly). */
-    override fun onDeleteForward() {
-        val ic = currentInputConnection ?: return
-        stopProof()
-        commitComposing()
-        lastCorrection = null
+    // Hold ⌫ still: the letters after the cursor go one by one, up to the end of the word
+    private var fwdDeleted = ""
+
+    override fun onDeleteForward(first: Boolean): Boolean {
+        val ic = currentInputConnection ?: return false
+        if (first) {
+            stopProof()
+            commitComposing()
+            lastCorrection = null
+            fwdDeleted = ""
+        }
+        val next = ic.getTextAfterCursor(2, 0)?.toString() ?: return false
+        if (next.isEmpty()) return false
+        val c = next[0]
+        // spaces in front of the word go first, then the word; stop where the word ends
+        if (fwdDeleted.any { it.isLetterOrDigit() } && !(c.isLetterOrDigit() || c == '\'' || c == '-')) return false
         ic.deleteSurroundingText(0, 1)
+        fwdDeleted += c
+        val after = next.getOrNull(1)
+        val more = after != null && (after.isLetterOrDigit() || after == '\'' || after == '-' || !fwdDeleted.any { it.isLetterOrDigit() })
+        if (!more) refreshTyping()
+        return more
+    }
+
+    /** Slid back the other way: put the letters back, cursor where it was. */
+    override fun onDeleteForwardCancel() {
+        val ic = currentInputConnection ?: return
+        if (fwdDeleted.isNotEmpty()) ic.commitText(fwdDeleted, 0)
+        fwdDeleted = ""
         refreshTyping()
     }
 
