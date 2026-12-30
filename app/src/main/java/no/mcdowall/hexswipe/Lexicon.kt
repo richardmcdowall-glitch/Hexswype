@@ -159,6 +159,21 @@ class Corrector(private val lex: Lexicon, private val keyPos: Map<Char, Pair<Flo
         }
     }
 
+    /** Up to [n] likely words for [typed] (lower case), best first – for the word-by-word review. */
+    fun alternatives(typed: String, lang: Int, n: Int): List<String> {
+        val len = typed.length
+        val limit = if (len <= 3) 1.0f else if (len <= 6) 1.5f else 2.0f
+        val found = ArrayList<Pair<String, Float>>()
+        for (i in 0 until lex.words.size) {
+            val w = lex.words[i]
+            if (abs(w.length - len) > 2 || w == typed || !lex.inLang(i, lang)) continue
+            val c = cost(typed, w, limit)
+            if (c > limit) continue
+            found += w to (-2f * c + 0.5f * lex.score(i))
+        }
+        return found.sortedByDescending { it.second }.take(n).map { it.first }
+    }
+
     private fun sub(a: Char, b: Char): Float {
         if (a == b) return 0f
         val pa = keyPos[a] ?: return 1f

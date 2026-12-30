@@ -112,13 +112,14 @@
       <tr><td>Capitals</td><td>flick up on a letter · shift once / twice for caps lock</td></tr>
       <tr><td>Delete</td><td>tap = one letter · drag left = wipe, back right = undo · drag up = restore</td></tr>
       <tr><td>↔ space</td><td>drag = move cursor (hold at the edge to keep going) · hold = numbers over the keys (1–4, 5–7, 8 9, 0; spaces around numbers, + and −; . → , and hold for &amp;; £ → € → $; space or a faded key goes back) · double-tap = cursor mode (trackpad)</td></tr>
-      <tr><td>Ctrl (hold 🧮)</td><td>C copy · X cut · V paste · A select all · S search · T translate (Norwegian ↔ English, worked out for you) · H highlight · K clipboard · U case · E spell check · other keys fade</td></tr>
+      <tr><td>Ctrl (hold 🧮)</td><td>C copy · X cut · V paste · A select all · S search · T translate (Norwegian ↔ English, worked out for you) · H highlight · K clipboard · U case · E spell check · drag ↔ = highlight · stays on until you tap a faded key or 🧮</td></tr>
       <tr><td>⚙ (top left)</td><td>quick switches: autocorrect, check before send, spaces round numbers, ignore space brushes · Notes for Claude · all settings</td></tr>
       <tr><td>📖 (top right)</td><td>My words: My details (offered when you type their first letters) and learned words to add, change or remove</td></tr>
       <tr><td>Bar</td><td>🪶 tap = handwriting, hold = voice · language button EN → NO → 😊 · blue word = autocorrect (delete undoes)</td></tr>
       <tr><td>Calculator in text</td><td>=125*12 → tap the answer</td></tr>
       <tr><td>Brackets</td><td>( gives () · ) steps over · ⌫ removes an empty pair</td></tr>
       <tr><td>😊 (language button)</td><td>emoji in the bar · type to search · ▦ = all emoji · language button or ABC = back to the keyboard</td></tr>
+      <tr><td>Hold ⏎</td><td>review word by word: ✓ Accept · suggestions · ✎ Type · ← Back · ✕ Done</td></tr>
       <tr><td>Sending</td><td>where ⏎ sends, HexSwipe checks spelling first · ⏎ again sends anyway</td></tr>
     </table>
   </details>
@@ -298,6 +299,10 @@ const LESSONS = [
     how: 'Hold the calculator key (Ctrl) and tap <kbd>E</kbd>. HexSwipe steps through possible mistakes – unknown words, repeated words, its/it\'s, then/than, og/å, de/dem, spacing and missing capitals – and highlights each one in your text. Tap the blue fix, <b>Skip</b>, or <b>+ My word</b>. Where ⏎ sends a message, HexSwipe checks first; press ⏎ again to send anyway.',
     goal: 'Fix this text with the check', prefill: 'Thanks for the the report.its great', check: (v, t) => t.touched && !/the the/i.test(v) && /It/.test(v),
     demo: async c => { await holdKey(c, 'calc', 'Ctrl'); await tapKey(c, 'e', '✓'); c.bar('✕ repeated word  ·  Skip 1/3  ·  Done', true); await c.wait(1200); } },
+  { id: 'review', icon: '🔎', title: 'Review word by word',
+    how: 'Hold <kbd>⏎</kbd>. HexSwipe goes through your text one word at a time: the word big in the middle, a little of the text either side, and the word highlighted in your text too. Orange means it isn\'t in the dictionary. Tap <b>✓ Accept</b> to move on, a suggestion to swap it, <b>✎ Type</b> to write your own (then ⏎ to carry on), <b>← Back</b> for the word before, <b>✕ Done</b> to stop.',
+    goal: 'Review this and fix the mistake', prefill: 'I recieve your message', check: (v, t) => t.touched && /receive/.test(v),
+    demo: async c => { await holdKey(c, 'enter', '🔎'); c.bar('recieve  →  receive · relieve · Recieve', true); await c.wait(1200); } },
   { id: 'delete', icon: '⌫', title: 'Delete by dragging',
     how: 'Tap <kbd>⌫</kbd> for one letter. Press and drag left to wipe letters as you go – drag back right in the same move to bring them back. Drag up to restore the last thing you deleted.',
     goal: 'Clear this box by dragging left from ⌫', prefill: 'Delete this whole sentence by dragging left from the delete key',
@@ -307,7 +312,7 @@ const LESSONS = [
       await c.move({ x: KEYS.del.x - 4.5 * S, y: KEYS.del.y }, { x: KEYS.del.x - 2 * S, y: KEYS.del.y }, 700);
       c.trail(false); c.press('del', false); c.lift(); } },
   { id: 'select', icon: '⌨️', title: 'Ctrl shortcuts',
-    how: 'Hold the yellow calculator key – it becomes Ctrl and the shortcut keys show their symbols. With your other thumb tap <kbd>C</kbd> copy, <kbd>X</kbd> cut, <kbd>V</kbd> paste, <kbd>A</kbd> select all, <kbd>S</kbd> search, <kbd>T</kbd> translate (it works out whether it\'s Norwegian or English and turns it into the other), <kbd>H</kbd> highlight a word (again for the next), <kbd>K</kbd> clipboard, <kbd>U</kbd> change case, <kbd>E</kbd> spell check. The other keys fade. One thumb? Hold the calculator key, let go, then tap the key.',
+    how: 'Hold the yellow calculator key – it becomes Ctrl and the shortcut keys show their symbols. With your other thumb tap <kbd>C</kbd> copy, <kbd>X</kbd> cut, <kbd>V</kbd> paste, <kbd>A</kbd> select all, <kbd>S</kbd> search, <kbd>T</kbd> translate (it works out whether it\'s Norwegian or English and turns it into the other), <kbd>H</kbd> highlight a word (again for the next), <kbd>K</kbd> clipboard, <kbd>U</kbd> change case, <kbd>E</kbd> spell check. The other keys fade. Ctrl stays on when you let go, so you can do several in a row; drag along <kbd>↔</kbd> to highlight text first. Tap any faded key (nothing gets typed) or the calculator key to go back.',
     goal: 'Make this shout: <em>MAKE ME SHOUT</em> (Ctrl+A, then Ctrl+U twice)', prefill: 'make me shout',
     check: v => /MAKE ME SHOUT/.test(v),
     demo: async c => { await holdKey(c, 'calc', 'Ctrl'); for (const [k, t] of [['a', '▦'], ['u', '🔠'], ['u', '🔠']]) await tapKey(c, k, t); c.bar('MAKE ME SHOUT'); await c.wait(900); } },

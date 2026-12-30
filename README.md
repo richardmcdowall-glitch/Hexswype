@@ -22,7 +22,7 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | Calculator key (yellow) | tap / hold | tap: calculator – work out a sum, then Insert · hold: Ctrl (see below) |
 | Right space (↔) | drag left or right | move the cursor; hold at the screen edge to keep it moving (speeds up). Hold: numbers drawn over the keys – 1 – 4 on the top row, 5 – 7 below, 8 9 in the middle row, 0 under that, with + − × / % ( ) = and a £ → € → $ key; the other keys fade. Numbers, + and − get a space either side (switch in ⚙); the . , key gives . then , on a quick second tap, and & on hold. Space or any faded key goes back to letters. Boxes that want a number open it by themselves. Double-tap: cursor mode – the whole keyboard is a trackpad; double-tap again to finish |
 | Calculator | type =sum, e.g. =125*12 or =1500*1,25 | answer in the bar; tap it to replace the sum, or the second option to keep "sum = answer". Works with + - * / × ÷ ^ % and brackets |
-| Ctrl (hold 🧮, other thumb taps a key; or hold, let go, then tap) | C X V A S T H K U E | copy, cut, paste, select all, web search, translate (detects Norwegian or English and turns it into the other; on the phone, language packs download once), highlight word (again = next word too), clipboard history (last 10), change case, spell check. Shortcut keys show their symbols; the rest fade |
+| Ctrl (hold 🧮, other thumb taps a key; or hold, let go, then tap) | C X V A S T H K U E | copy, cut, paste, select all, web search, translate (detects Norwegian or English and turns it into the other; on the phone, language packs download once), highlight word (again = next word too), clipboard history (last 10), change case, spell check. Shortcut keys show their symbols; the rest fade. Ctrl stays on after you let go, so several shortcuts can follow each other; drag along ↔ to highlight text; tap a faded key (nothing is typed) or 🧮 to go back |
 | ⚙ (top left) | tap | quick settings over the keys: autocorrect, check before sending, spaces round numbers, ignore space brushes; My words, Notes for Claude, all settings, guide |
 | 📖 (top right) | tap | My words in the app: My details (name, address, email, phone…) offered in the bar when you type their first two letters, and learned words to add, change or remove |
 | Shift | tap / double tap | next letter capital / caps lock |
@@ -34,6 +34,7 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | Brackets | ( [ { | close themselves; typing the closing one steps over it; ⌫ on an empty pair removes both |
 | Spell check | Ctrl + E (hold 🧮, tap E) | steps through unknown words, repeated words, EN/NO mix-ups (its/it's, then/than, could of, og/å, de/dem, når/da), spacing, missing capitals, unclosed brackets/quotes: tap the fix, Skip, or + My word. Runs on the phone |
 | Notes for Claude | app → 📝 | write down changes you want; Send shares them with the build number |
+| Enter | hold | review word by word: the word large with its context, highlighted in the text; ✓ Accept, a suggestion, ✎ Type your own (⏎ carries on), ← Back, ✕ Done |
 | Enter where it sends | tap | checks spelling first if anything looks wrong; tap ⏎ again to send anyway (switch off in settings) |
 
 Swiping passes over o for ø and a for å/æ; the suggestion bar offers the other spelling (for / før).

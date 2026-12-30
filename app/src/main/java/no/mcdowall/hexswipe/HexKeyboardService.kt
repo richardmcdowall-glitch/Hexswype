@@ -282,6 +282,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         commitComposing()
         calcTyped = false
         emojiQuery = null
+        stopReview()
         if (::view.isInitialized) { view.emojiSearch = null; view.emojiHits = emptyList(); view.menuPage = 0; view.handwriting = false; view.padMode = 0; view.floatCard = 0; view.numPad = false; view.ctrl = 0 }
         if (unsaved > 0) saveLearning()
     }
@@ -820,6 +821,13 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onEnter() {
+        if (reviewTyping) {
+            // ✎ Type finished: carry on with the word after the new one
+            commitComposing()
+            reviewTyping = false
+            showReview(selection()?.second ?: reviewEnd, 0)
+            return
+        }
         val ic = currentInputConnection ?: return
         lastCorrection = null
         spaceJustTyped = false
@@ -1210,6 +1218,106 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         updateAutoCaps()
     }
 
+    // Ctrl + drag ↔: the highlight grows from where it started
+    private var selAnchor = -1
+    private var selEnd = -1
+
+    override fun onSelectBy(steps: Int) {
+        val ic = currentInputConnection ?: return
+        commitComposing()
+        val et = ic.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = 20000 }, 0) ?: return
+        val len = et.text?.length ?: return
+        val a = et.startOffset + et.selectionStart
+        val b = et.startOffset + et.selectionEnd
+        if (selAnchor < 0 || (selEnd != a && selEnd != b)) { selAnchor = a; selEnd = b }   // a fresh highlight
+        selEnd = (selEnd + steps).coerceIn(et.startOffset, et.startOffset + len)
+        ic.setSelection(selAnchor, selEnd)
+    }
+
+    // ---------------------------------------------------------------- review (hold ⏎): word by word
+    private var reviewAt = -1                 // where the word being reviewed starts (in the box)
+    private var reviewEnd = -1
+    private var reviewTyping = false          // ✎ Type: you're typing a new word; ⏎ carries on
+    private val reviewWord = Regex("\\p{L}+(?:['’]\\p{L}+)*")
+
+    override fun onReview() {
+        stopProof()
+        commitComposing()
+        val (_, base) = fieldText() ?: return
+        showReview(base, 0)
+    }
+
+    /** Show the first word that starts at or after [from], or with [back] > 0 the word that many before the current one. */
+    private fun showReview(from: Int, back: Int) {
+        val ic = currentInputConnection ?: return
+        val (text, base) = fieldText() ?: return
+        val words = reviewWord.findAll(text).toList()
+        if (words.isEmpty()) { flash("Nothing to review"); stopReview(); return }
+        var i = words.indexOfFirst { base + it.range.first >= from }
+        if (back > 0) {
+            val cur = words.indexOfFirst { base + it.range.first >= reviewAt }.let { if (it < 0) words.size else it }
+            i = (cur - back).coerceAtLeast(0)
+        }
+        if (i < 0) { stopReview(); flash("✓ Review done – every word checked"); return }
+        val m = words[i]
+        reviewAt = base + m.range.first
+        reviewEnd = base + m.range.last + 1
+        ic.setSelection(reviewAt, reviewEnd)              // the word is highlighted in your text too
+        val w = m.value
+        val lower = w.lowercase()
+        val d = data
+        val known = d == null || d.lex.contains(lower) || lower in learned
+        view.review = HexKeyboardView.ReviewView(
+            before = text.substring(maxOf(0, m.range.first - 80), m.range.first),
+            word = w,
+            after = text.substring(m.range.last + 1, minOf(text.length, m.range.last + 81)),
+            number = i + 1, total = words.size,
+            options = reviewOptions(w, text.substring(0, m.range.first)),
+            unknown = !known)
+        view.menuPage = 4
+    }
+
+    /** Up to three other words for the review: the autocorrection, close spellings, the other case. */
+    private fun reviewOptions(w: String, before: String): List<String> {
+        val d = data ?: return emptyList()
+        val out = LinkedHashSet<String>()
+        correctionFor(w, before, d)?.let { out += it }
+        for (a in d.corrector.alternatives(w.lowercase(), activeLang(), 4)) out += matchCase(a, w)
+        out -= w
+        val other = if (w[0].isUpperCase()) w.lowercase() else w.replaceFirstChar { it.uppercaseChar() }
+        val list = out.take(2).toMutableList()
+        if (other != w) list += other
+        return list.take(3)
+    }
+
+    private fun reviewChoice(id: String) {
+        val ic = currentInputConnection ?: return
+        when {
+            id == "rv:ok" -> showReview(reviewEnd, 0)
+            id == "rv:back" -> showReview(-1, 1)
+            id == "rv:done" -> { ic.setSelection(reviewEnd, reviewEnd); stopReview() }
+            id == "rv:type" -> {
+                reviewTyping = true
+                view.menuPage = 0
+                ic.setSelection(reviewAt, reviewEnd)
+                flash("✎ Type the new word – ⏎ carries on with the review")
+            }
+            id.startsWith("rv:opt:") -> {
+                val o = view.review?.options?.getOrNull(id.removePrefix("rv:opt:").toIntOrNull() ?: -1) ?: return
+                ic.beginBatchEdit()
+                ic.setSelection(reviewAt, reviewEnd)
+                ic.commitText(o, 1)
+                ic.endBatchEdit()
+                showReview(reviewAt + o.length, 0)
+            }
+        }
+    }
+
+    private fun stopReview() {
+        reviewAt = -1; reviewEnd = -1; reviewTyping = false
+        if (::view.isInitialized) { view.review = null; if (view.menuPage == 4) view.menuPage = 0 }
+    }
+
     /** Ctrl shortcuts (hold 🧮 + letter). */
     override fun onCtrl(id: String) {
         stopProof()
@@ -1310,6 +1418,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onMenu(id: String) {
+        if (id.startsWith("rv:")) { reviewChoice(id); return }
         when {
             id.startsWith("set:") -> { toggleSetting(id.removePrefix("set:")); return }
             id == "words" -> { openApp(WordsActivity::class.java); return }
