@@ -7,10 +7,10 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 |---|---|---|
 | Letters | tap | letter |
 | Letters | quick flick up | capital letter |
-| Letters | hold | ø on o, å/æ on a (slide); every other letter gives its capital |
+| Letters | hold | a and o: a small picker – let go for the capital, slide for å / æ (a) or ø (o); every other letter gives its capital |
 | o / a | quick taps | o → oo → ø · a → aa → å → æ |
 | @: key (far left of the middle row) | quick taps / hold | @ → : / a pair of speech marks with the cursor between |
-| a | hold, then slide sideways, release | å / æ |
+| a / o | hold, then slide sideways, release | A å æ / O ø |
 | Lighter grey . , ! key (left of Enter, every page) | quick taps / hold | . → , → ! / ? |
 | Letters | slide across 2+ keys | swipe-typed word |
 | Delete key | tap | delete one letter (straight after an autocorrection: undo it) |

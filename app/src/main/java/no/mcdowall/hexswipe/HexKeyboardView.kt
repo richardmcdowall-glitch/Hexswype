@@ -875,20 +875,20 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
 
     /** A small calculator drawn as a dark outline: body, display and a 3×4 grid of button dots. */
     private fun drawCalcIcon(canvas: Canvas, cx: Float, cy: Float) {
-        val w = 0.30f * u; val h = 0.40f * u
+        val w = 0.22f * u; val h = 0.30f * u
         val l = cx - w / 2; val t = cy - h / 2
         iconPaint.color = cOnYellow
         iconPaint.style = Paint.Style.STROKE
-        iconPaint.strokeWidth = 0.025f * u
+        iconPaint.strokeWidth = 0.02f * u
         iconRect.set(l, t, l + w, t + h)
         canvas.drawRoundRect(iconRect, 0.04f * u, 0.04f * u, iconPaint)
-        val pad = 0.05f * u
-        iconRect.set(l + pad, t + pad, l + w - pad, t + 0.13f * u)
+        val pad = 0.04f * u
+        iconRect.set(l + pad, t + pad, l + w - pad, t + 0.1f * u)
         canvas.drawRoundRect(iconRect, 0.012f * u, 0.012f * u, iconPaint)
         iconPaint.style = Paint.Style.FILL
-        val gx = (w - 2 * pad) / 3; val gy = (h - 0.13f * u - 1.6f * pad) / 4
+        val gx = (w - 2 * pad) / 3; val gy = (h - 0.1f * u - 1.6f * pad) / 4
         for (r in 0 until 4) for (c in 0 until 3) {
-            canvas.drawCircle(l + pad + gx * (c + 0.5f), t + 0.13f * u + 0.4f * pad + gy * (r + 0.5f), 0.016f * u, iconPaint)
+            canvas.drawCircle(l + pad + gx * (c + 0.5f), t + 0.1f * u + 0.4f * pad + gy * (r + 0.5f), 0.013f * u, iconPaint)
         }
     }
 
@@ -1046,7 +1046,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 val grey = smallPaint.color
                 smallPaint.color = cOnYellow
                 canvas.drawText(if (numPad) "ABC" else if (ctrl > 0) "↔ select" else "↔", cx, mid - 0.08f * u, textPaint)   // drag: cursor · hold: numbers
-                canvas.drawText(languageLabel, cx, cy + 0.27f * u, smallPaint)
+                if (!numPad && ctrl == 0) canvas.drawText("0–9", cx, cy + 0.27f * u, smallPaint)   // hold: numbers
                 smallPaint.color = grey
                 textPaint.color = Color.WHITE
                 textPaint.textSize = letterSize
@@ -1301,11 +1301,12 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         val h = k.hold ?: return
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         if (k.type == KType.MODE) { actions.onSymbols(); mode = Mode.DONE; return }
-        if (k.alts.isEmpty()) {
+        if (k.type != KType.LETTER && k.alts.isEmpty()) {
             actions.onText(h)
             mode = Mode.DONE
         } else {
-            choices = listOf(h) + k.alts
+            // a / o: hold and slide – the capital (just let go), then å æ / ø
+            choices = (if (k.type == KType.LETTER) listOf(k.label.uppercase()) else emptyList()) + h + k.alts
             choice = 0
             chooserLeft = (k.cx - chooserW / 2).coerceIn(0f, HexLayout.WIDTH - chooserW * choices.size)
             mode = Mode.CHOOSER

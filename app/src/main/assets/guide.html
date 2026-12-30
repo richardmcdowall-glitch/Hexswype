@@ -102,7 +102,7 @@
   <details>
     <summary>Quick reference</summary>
     <table>
-      <tr><td>Hold</td><td>o → ø · a → slide for å æ · any other letter → its capital</td></tr>
+      <tr><td>Hold</td><td>a, o → hold and slide: capital (just let go), å æ / ø · any other letter → its capital</td></tr>
       <tr><td>Quick taps</td><td>o → oo → ø · a → aa → å → æ</td></tr>
       <tr><td>. , ! key</td><td>taps: . → , → ! (every page) · hold: ?</td></tr>
       <tr><td>@: key</td><td>taps: @ → : · hold: "" with the cursor between</td></tr>
@@ -137,7 +137,7 @@ function key(name, label, x, y, opts = {}) { KEYS[name] = Object.assign({ name, 
 [['q',''],['a','åæ'],['r',''],['g',''],['u',''],['l',''],['p','']].forEach(([k,h],c) => key(k,k,full(c),cy(1),{hint:h}));
 key('@','@:',off(0),cy(2),{hint:'""'}); key('calc','🖩',off(1),cy(2),{cls:'hl'});
 key('f','f',off(2),cy(2),{}); key('h','h',off(3),cy(2),{});
-key('rspace','↔',off(4),cy(2),{cls:'sp'}); key('mode','&()',off(5),cy(2),{hint:'#€',cls:'menu'});
+key('rspace','↔',off(4),cy(2),{cls:'sp',hint:'0–9'}); key('mode','&()',off(5),cy(2),{hint:'#€',cls:'menu'});
 [['z',''],['s',''],['d',''],['n',''],['m',''],['j',''],['k','']].forEach(([k,h],c) => key(k,k,full(c),cy(3),{hint:h}));
 [['x',''],['c',''],['v',''],['b','']].forEach(([k,h],c) => key(k,k,off(c),cy(4),{hint:h}));
 key('?','. , !',off(4),cy(4),{cls:'punct',hint:'?'}); key('enter','⏎',off(5),cy(4),{cls:'en',hint:'😊'});
@@ -286,9 +286,9 @@ const LESSONS = [
     goal: 'Type <em>2026</em> with the calculator pad', check: v => /2026/.test(v),
     demo: async c => { await holdKey(c, 'rspace', '123'); c.bar('numbers on the keys'); for (const [k, n] of [['t', '2'], ['n', '0'], ['t', '2'], ['g', '6']]) await tapKey(c, k, n); c.bar('2026'); } },
   { id: 'norsk', icon: '🇳🇴', title: 'Æ, Ø and Å',
-    how: 'Hold <kbd>o</kbd> for ø, or tap it quickly: o → oo → ø. Hold <kbd>a</kbd> and slide to pick å or æ, or tap: a → aa → å → æ.',
+    how: 'Hold <kbd>a</kbd> or <kbd>o</kbd> and slide: let go straight away for the capital, slide to å or æ (on a) or ø (on o). Or tap quickly: o → oo → ø, a → aa → å → æ.',
     goal: 'Type <em>blåbær</em>', check: v => /blåbær/i.test(v),
-    demo: async c => { c.lang('NO'); await choose(c, 'a', ['å', 'æ'], 0); await choose(c, 'a', ['å', 'æ'], 1);
+    demo: async c => { c.lang('NO'); await choose(c, 'a', ['A', 'å', 'æ'], 1); await choose(c, 'a', ['A', 'å', 'æ'], 2);
       for (const t of ['o', 'oo', 'ø']) await tapKey(c, 'o', t); c.bar('blåbær  ·  ø'); } },
   { id: 'punct', icon: '❗', title: 'Punctuation and brackets',
     how: 'The lighter grey <kbd>. , !</kbd> key (left of <kbd>⏎</kbd>, on every page): one tap <kbd>.</kbd> two quick taps <kbd>,</kbd> three <kbd>!</kbd>; hold it for <kbd>?</kbd>. The <kbd>@:</kbd> key: @ → :, and hold it for a pair of speech marks with the cursor inside. The <kbd>&amp;()</kbd> key: &amp; → ( → ). &amp; always gets a space either side; brackets close themselves, and ⌫ on an empty () removes both. Hold <kbd>&amp;()</kbd> for the symbol page. Lighter grey keys have something extra when you hold them.',
