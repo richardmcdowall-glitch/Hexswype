@@ -108,12 +108,13 @@
       <tr><td>@: key</td><td>taps: @ → : · hold: "" with the cursor between</td></tr>
       <tr><td>Colours</td><td>lighter grey = something extra on hold (Enter, &amp;(), punctuation) · yellow = space and calculator</td></tr>
       <tr><td>&amp;() key</td><td>taps: &amp; → ( → ) · hold: card with quotes, « », # € £ …</td></tr>
-      <tr><td>Calculator key</td><td>tap: number pad, phone order, into your text (spaces around numbers, + and −; / for ÷; . → , and hold for &amp;) · hold: calculator · number boxes open the pad by themselves</td></tr>
+      <tr><td>Calculator key</td><td>tap: numbers over the keys in phone order, the rest fades (spaces around numbers, + and −; . → , and hold for &amp;; £ → € → $) · tap ABC to go back · hold: calculator · number boxes open the pad by themselves</td></tr>
       <tr><td>Capitals</td><td>flick up on a letter · shift once / twice for caps lock</td></tr>
       <tr><td>Delete</td><td>tap = one letter · drag left = wipe, back right = undo · drag up = restore</td></tr>
       <tr><td>↔ space</td><td>drag = move cursor (hold at the edge to keep going) · hold = Ctrl · double-tap = cursor mode (trackpad)</td></tr>
-      <tr><td>Ctrl (hold ↔)</td><td>C copy · X cut · V paste · A select all · Z undo · Y redo · S search · T translate NO → EN · H highlight · K clipboard · U case · E spell check</td></tr>
-      <tr><td>↶ ↷</td><td>top corners · hold longer = undo / redo</td></tr>
+      <tr><td>Ctrl (hold ↔)</td><td>C copy · X cut · V paste · A select all · S search · T translate (Norwegian ↔ English, worked out for you) · H highlight · K clipboard · U case · E spell check · other keys fade</td></tr>
+      <tr><td>⚙ (top left)</td><td>quick switches: autocorrect, check before send, spaces round numbers, ignore space brushes · Notes for Claude · all settings</td></tr>
+      <tr><td>📖 (top right)</td><td>My words: My details (offered when you type their first letters) and learned words to add, change or remove</td></tr>
       <tr><td>Bar</td><td>🪶 tap = handwriting, hold = voice · EN/NO language · blue word = autocorrect (delete undoes)</td></tr>
       <tr><td>Calculator in text</td><td>=125*12 → tap the answer</td></tr>
       <tr><td>Brackets</td><td>( gives () · ) steps over · ⌫ removes an empty pair</td></tr>
@@ -140,7 +141,7 @@ key('rspace','↔',off(4),cy(2),{cls:'sp'}); key('mode','&()',off(5),cy(2),{hint
 [['x',''],['c',''],['v',''],['b','']].forEach(([k,h],c) => key(k,k,off(c),cy(4),{hint:h}));
 key('?','. , !',off(4),cy(4),{cls:'punct',hint:'?'}); key('enter','⏎',off(5),cy(4),{cls:'en',hint:'😊'});
 key('shift','⇧',0.25*S,cy(2),{edge:true}); key('del','⌫',6.75*S,cy(2),{edge:true});
-key('undo','↶',0.25*S,cy(0),{edge:true}); key('redo','↷',6.75*S,cy(0),{edge:true});
+key('settings','⚙',0.25*S,cy(0),{edge:true}); key('words','📖',6.75*S,cy(0),{edge:true});
 const W = 7 * S, H = BAR + (4 * ROW + 2 * R) * S + 4;
 
 function hexPoints(x, y, r) {
@@ -280,9 +281,9 @@ const LESSONS = [
       c.bar('flick: O'); await c.wait(400); await holdKey(c, 'b', 'B');
       for (const k of ['e', 'r', 'g', 'e', 'n']) await tapKey(c, k, k); c.bar('hold: Bergen'); } },
   { id: 'numbers', icon: '🔢', title: 'Numbers with the calculator',
-    how: 'Tap the yellow calculator key for a floating number pad in phone order (1 2 3 at the top) that types straight into your text, with a space before and after numbers, + and −. The <kbd>/</kbd> key divides. Tap <kbd>. ,</kbd> once for a point, twice for a comma; hold it for &amp;. Boxes that want a number open the pad by themselves. Hold the calculator key instead for the calculator: work out a sum and tap <b>Insert ⤓</b> to put the answer in. Drag its display to move it; tap outside to close.',
+    how: 'Tap the yellow calculator key: numbers appear on the keys in phone order (1 2 3 on the top row, 4 5 6 below, 7 8 9 under that, 0 at the bottom) with + − × / % ( ) = and £ € $, and the other keys fade. Numbers, + and − get a space either side. Tap <kbd>. ,</kbd> once for a point, twice for a comma; hold it for &amp;. Tap <kbd>ABC</kbd> (the calculator key) to go back. Boxes that want a number open the pad by themselves. Hold the calculator key instead for the calculator: work out a sum and tap <b>Insert ⤓</b> to put the answer in. Drag its display to move it; tap outside to close.',
     goal: 'Type <em>2026</em> with the calculator pad', check: v => /2026/.test(v),
-    demo: async c => { await tapKey(c, 'calc', '🖩'); c.bar('Type ⌨ · 1 2 3 × · 4 5 6 − · 7 8 9 + · . , 0 ⌫ ='); await c.wait(1300); c.bar('2026'); } },
+    demo: async c => { await tapKey(c, 'calc', '🖩'); c.bar('numbers on the keys'); for (const [k, n] of [['t', '2'], ['v', '0'], ['t', '2'], ['u', '6']]) await tapKey(c, k, n); c.bar('2026'); } },
   { id: 'norsk', icon: '🇳🇴', title: 'Æ, Ø and Å',
     how: 'Hold <kbd>o</kbd> for ø, or tap it quickly: o → oo → ø. Hold <kbd>a</kbd> and slide to pick å or æ, or tap: a → aa → å → æ.',
     goal: 'Type <em>blåbær</em>', check: v => /blåbær/i.test(v),
@@ -306,7 +307,7 @@ const LESSONS = [
       await c.move({ x: KEYS.del.x - 4.5 * S, y: KEYS.del.y }, { x: KEYS.del.x - 2 * S, y: KEYS.del.y }, 700);
       c.trail(false); c.press('del', false); c.lift(); } },
   { id: 'select', icon: '⌨️', title: 'Ctrl shortcuts',
-    how: 'Hold the <kbd>↔</kbd> space – it becomes Ctrl and the shortcut keys show their symbols. With your other thumb tap <kbd>C</kbd> copy, <kbd>X</kbd> cut, <kbd>V</kbd> paste, <kbd>A</kbd> select all, <kbd>Z</kbd> undo, <kbd>Y</kbd> redo, <kbd>S</kbd> search, <kbd>T</kbd> translate Norwegian → English, <kbd>H</kbd> highlight a word (again for the next), <kbd>K</kbd> clipboard, <kbd>U</kbd> change case, <kbd>E</kbd> spell check. Other keys type as normal. One thumb? Hold ↔, let go, then tap the key. For undo and redo you can also hold <kbd>↶</kbd> or <kbd>↷</kbd> in the top corners a little longer.',
+    how: 'Hold the <kbd>↔</kbd> space – it becomes Ctrl and the shortcut keys show their symbols. With your other thumb tap <kbd>C</kbd> copy, <kbd>X</kbd> cut, <kbd>V</kbd> paste, <kbd>A</kbd> select all, <kbd>S</kbd> search, <kbd>T</kbd> translate (it works out whether it\'s Norwegian or English and turns it into the other), <kbd>H</kbd> highlight a word (again for the next), <kbd>K</kbd> clipboard, <kbd>U</kbd> change case, <kbd>E</kbd> spell check. The other keys fade. One thumb? Hold ↔, let go, then tap the key.',
     goal: 'Make this shout: <em>MAKE ME SHOUT</em> (Ctrl+A, then Ctrl+U twice)', prefill: 'make me shout',
     check: v => /MAKE ME SHOUT/.test(v),
     demo: async c => { await holdKey(c, 'rspace', 'Ctrl'); for (const [k, t] of [['a', '▦'], ['u', '🔠'], ['u', '🔠']]) await tapKey(c, k, t); c.bar('MAKE ME SHOUT'); await c.wait(900); } },

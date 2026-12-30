@@ -49,4 +49,5 @@ dependencies {
     // on-device handwriting recognition (hold Enter)
     implementation("com.google.mlkit:digital-ink-recognition:18.1.0")
     implementation("com.google.mlkit:translate:17.0.3")
+    implementation("com.google.mlkit:language-id:17.0.6")
 }

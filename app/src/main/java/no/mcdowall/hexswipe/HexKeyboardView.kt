@@ -33,11 +33,13 @@ interface KeyboardActions {
     fun onDeleteDragEnd()
     fun onRestorePreview(): String?
     fun onRestore()
-    fun onCtrl(id: String)                 // hold ↔ (Ctrl) + a letter, or hold ↶ / ↷: copy, paste, undo …
-    fun onCalcType(text: String)           // calculator: type into the text (a space goes before the first entry)
-    fun onCalcComma()                      // number pad Type mode: . and a quick second tap gives ,
+    fun onCtrl(id: String)                 // hold ↔ (Ctrl) + a letter: copy, paste, translate …
+    fun onNumKey(p: String)                // number pad overlay (tap 🧮): digits, + − × / % ( ) = . , £€$
+    fun onSettingsPanel()                  // ⚙ top-left corner
+    fun onWords()                          // 📖 top-right corner: My words in the app
+    fun onCalcType(text: String)           // calculator Insert: the answer goes into the text
     fun onCalcAmp()                        // number pad: hold . , for &
-    fun onCalcClosed()                     // calculator closed: a space goes after what it typed
+    fun onCalcClosed()                     // number pad closed: a space goes after what it typed
     fun onMenu(id: String)
     fun onSpaceDoubleTap()                 // double-tap ↔: cursor (trackpad) mode on
     fun onPadMove(dx: Int, dy: Int)        // trackpad mode: letters across, lines up/down
@@ -82,17 +84,23 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         set(v) { field = v; invalidate() }
     var barMessage: String? = null                 // voice / status text in the bar
         set(v) { field = v; invalidate() }
-    var menuPage = 0                               // 0 none, 2 clipboard history (Ctrl + K)
+    var menuPage = 0                               // 0 none, 2 clipboard history (Ctrl + K), 3 ⚙ settings
         set(v) { field = v; invalidate() }
     var clips: List<String> = emptyList()
     var padMode = 0                                // 0 off, 1 cursor mode (double-tap ↔)
         set(v) { field = v; invalidate() }
-    var floatCard = 0                              // 0 none, 1 calculator (🧮), 2 symbols (hold 0–9)
+    var floatCard = 0                              // 0 none, 1 calculator (hold 🧮), 2 symbols (hold &())
         set(v) {
-            if (field == 1 && v != 1) actions.onCalcClosed()
-            if (v == 1 && field != 1) { calcTyping = true; calcExpr = "" }   // opens in Type mode
+            if (v == 1 && field != 1) calcExpr = ""
             field = v; floatTarget = null; invalidate()
         }
+    var numPad = false                             // tap 🧮: numbers drawn over the keys
+        set(v) {
+            if (field && !v) actions.onCalcClosed()
+            field = v; invalidate()
+        }
+    var cleanSpace = true                          // ignore brushes on the space bar
+    var settings: List<Pair<String, Boolean>> = emptyList()   // ⚙ panel switches (id, on)
     var holdMs = 250L                              // long-press delay (set in the app; space/Enter +100 ms)
     var handwriting = false                        // writing pad instead of keys
         set(v) { field = v; clearInk() }
@@ -164,7 +172,6 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     // ---- floating cards ----
     private var floatTarget: PanelButton? = null
     private var calcExpr = ""                     // the sum being built (calculator mode)
-    private var calcTyping = true                 // Type mode: keys go straight into the text
     private var calcShift = 0f                    // sideways position after dragging the display (px)
     private var dragFromX = 0f
     private var dragFromShift = 0f
@@ -218,26 +225,6 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private val longPress = Runnable { fireLongPress() }
     private val spaceHold = Runnable {
         if (mode == Mode.KEY) { ctrl = 1; ctrlUsed = false; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
-    }
-    // ↶ / ↷ need a longer hold, so they don't fire by accident
-    private val undoHold = Runnable {
-        val k = downKey ?: return@Runnable
-        if (mode != Mode.KEY) return@Runnable
-        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        actions.onCtrl(if (k.type == KType.UNDO) "undo" else "redo")
-        mode = Mode.DONE
-        pressed = null
-        invalidate()
-    }
-    // number pad: hold the . , key for &
-    private val floatHold = Runnable {
-        if (mode == Mode.FLOAT && floatTarget?.id == ",") {
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            actions.onCalcAmp()
-            mode = Mode.DONE
-            floatTarget = null
-            invalidate()
-        }
     }
 
     // ---------------------------------------------------------------- layout
@@ -380,13 +367,11 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         val c = cardRect()
         val g = 0.06f * u
         if (floatCard == 1) {
-            // top row: Calc/Type, Insert, close
+            // top row: Insert, close
             val topH = 0.55f * u
             val third = c.width() / 3f
-            out += PanelButton("mode", "", if (calcTyping) "Type ⌨" else "Calc 🧮",
-                RectF(c.left + g, c.top + g, c.left + third - g, c.top + topH))
-            if (!calcTyping) out += PanelButton("insert", "", "Insert ⤓",
-                RectF(c.left + third + g, c.top + g, c.left + 2 * third - g, c.top + topH))
+            out += PanelButton("insert", "", "Insert ⤓",
+                RectF(c.left + g, c.top + g, c.right - third * 0.6f - g, c.top + topH))
             out += PanelButton("close", "", "✕", RectF(c.right - third * 0.6f + g, c.top + g, c.right - g, c.top + topH))
             // display (drag it to move the card)
             val dispTop = c.top + topH + g
@@ -394,7 +379,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             out += PanelButton("display", "", "", RectF(c.left + g, dispTop, c.right - g, dispBottom))
             // keys
             val rows = listOf(
-                listOf(if (calcTyping) "␣" else "C", "( )", "%", "/"),
+                listOf("C", "( )", "%", "/"),
                 listOf("1", "2", "3", "×"),               // phone order: 1 2 3 at the top
                 listOf("4", "5", "6", "−"),
                 listOf("7", "8", "9", "+"),
@@ -407,8 +392,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 row.forEachIndexed { col, label ->
                     val l = c.left + g + col * cellW
                     val t = gridTop + r * cellH
-                    val shown = if (calcTyping && label == ",") ". ,  &" else label   // Type mode: taps . → , · hold &
-                    out += PanelButton(label, "", shown, RectF(l, t, l + cellW - g, t + cellH - g))
+                    out += PanelButton(label, "", label, RectF(l, t, l + cellW - g, t + cellH - g))
                 }
             }
         } else {
@@ -476,11 +460,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private fun drawCalcDisplay(canvas: Canvas, r: RectF) {
         val size = textPaint.textSize
         textPaint.textAlign = Paint.Align.RIGHT
-        if (calcTyping) {
-            textPaint.textSize = 0.26f * u
-            textPaint.color = Color.rgb(150, 150, 160)
-            canvas.drawText("Typing numbers into your text", r.right - 0.15f * u, r.centerY() + 0.1f * u, textPaint)
-        } else {
+        run {
             val shown = calcExpr.replace("-", "−").ifEmpty { "0" }
             textPaint.textSize = 0.42f * u
             textPaint.color = Color.WHITE
@@ -509,21 +489,11 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             id == "display" -> Unit
             id == "all" -> { floatCard = 0; actions.onSymbols() }
             id.startsWith("sym:") -> { actions.onText(id.removePrefix("sym:")); floatCard = 0 }
-            id == "mode" -> { calcTyping = !calcTyping; invalidate() }
             id == "insert" -> {
                 val out = calcResult() ?: calcExpr
-                if (out.isNotEmpty()) actions.onCalcType(out)
+                if (out.isNotEmpty()) { actions.onCalcType(out); actions.onCalcClosed() }   // answer, spaced
                 calcExpr = ""
                 floatCard = 0
-            }
-            calcTyping -> when (id) {
-                // Type mode: straight into the text
-                "⌫" -> actions.onDeleteTap()
-                "␣" -> actions.onSpace()
-                "( )" -> actions.onCalcType("(")
-                "−" -> actions.onCalcType("-")
-                "," -> actions.onCalcComma()
-                else -> actions.onCalcType(id)
             }
             else -> {
                 // Calc mode: build the sum
@@ -552,6 +522,21 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         val gridH = panelH - rowH
         val top = barH + gridH
         val gap = 0.08f * u
+        if (menuPage == 3) {
+            // ⚙ quick settings: switches, then links
+            val items = settings.map { (id, on) -> Triple("set:$id", if (on) "✅" else "⬜", settingLabel(id)) } + listOf(
+                Triple("words", "📖", "My words"), Triple("notes", "📝", "Notes for Claude"),
+                Triple("app", "⚙", "All settings"), Triple("guide", "✨", "Guide"))
+            val w = width / 4f
+            val h = gridH / 2f
+            items.take(8).forEachIndexed { i, (id, icon, label) ->
+                val l = (i % 4) * w
+                val t = barH + (i / 4) * h
+                out += PanelButton(id, icon, label, RectF(l + gap, t + gap, l + w - gap, t + h - gap))
+            }
+            out += PanelButton("close", "✖", "Close", RectF(gap, top + gap, width - gap, top + rowH - gap))
+            return out
+        }
         run {
             val w = width / 2f
             val h = gridH / 5f
@@ -563,6 +548,14 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             out += PanelButton("close", "✖", "Close", RectF(gap, top + gap, width - gap, top + rowH - gap))
         }
         return out
+    }
+
+    private fun settingLabel(id: String) = when (id) {
+        "autocorrect" -> "Autocorrect"
+        "send_check" -> "Check before send"
+        "pad_spaces" -> "Spaces round numbers"
+        "space_clean" -> "Ignore space brushes"
+        else -> id
     }
 
     private fun drawPanel(canvas: Canvas) {
@@ -785,7 +778,22 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         }
     }
 
+    /** Keys not used by the number pad or Ctrl fade out: the keyboard stays put, the pad is an overlay. */
     private fun drawKey(canvas: Canvas, k: Key) {
+        val faded = when {
+            numPad -> HexLayout.PAD[k.label] == null && k.type != KType.CALC && k.type != KType.SPACE &&
+                k.type != KType.DELETE && k.type != KType.ENTER && k.label != HexLayout.PUNCT_CYCLE_KEY
+            ctrl > 0 -> !(k.type == KType.SPACE || (k.type == KType.LETTER && HexLayout.CTRL[k.label] != null))
+            else -> false
+        }
+        if (!faded) { drawKeyFace(canvas, k); return }
+        val cx = px(k.cx); val cy = py(k.cy)
+        canvas.saveLayerAlpha(cx - u, cy - u, cx + u, cy + u, 64)
+        drawKeyFace(canvas, k)
+        canvas.restore()
+    }
+
+    private fun drawKeyFace(canvas: Canvas, k: Key) {
         val cx = px(k.cx)
         val cy = py(k.cy)
         val isPressed = pressed == k
@@ -815,6 +823,28 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         }
 
         val base = cy - (textPaint.descent() + textPaint.ascent()) / 2
+        val pad = if (numPad) HexLayout.PAD[k.label] else null
+        if (pad != null) {
+            // number pad overlay
+            when (pad) {
+                "£€$" -> { textPaint.textSize = 0.3f * u; canvas.drawText("£ € $", cx, cy - (textPaint.descent() + textPaint.ascent()) / 2, textPaint) }
+                ".," -> {
+                    canvas.drawText(". ,", cx, base, textPaint)
+                    canvas.drawText("&", cx + 0.24f * u, cy - 0.2f * u, smallPaint)     // hold
+                }
+                else -> canvas.drawText(pad, cx, base, textPaint)
+            }
+            textPaint.textSize = letterSize
+            return
+        }
+        if (numPad && k.type == KType.CALC) {
+            textPaint.color = cOnYellow
+            textPaint.textSize = 0.3f * u
+            canvas.drawText("ABC", cx, cy - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
+            textPaint.color = Color.WHITE
+            textPaint.textSize = letterSize
+            return
+        }
         val sc = if (ctrl > 0 && k.type == KType.LETTER) HexLayout.CTRL[k.label] else null
         if (sc != null) {
             // Ctrl on: the shortcut's symbol, with its letter small underneath
@@ -884,7 +914,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 }
             }
             KType.DELETE, KType.ABC -> canvas.drawText(k.label, cx, base, textPaint)
-            KType.UNDO, KType.REDO -> {
+            KType.SETTINGS, KType.WORDS -> {
                 textPaint.textSize = 0.34f * u
                 textPaint.color = Color.rgb(170, 170, 176)
                 canvas.drawText(k.label, cx, cy - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
@@ -989,7 +1019,6 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             }
             floatTarget = b
             mode = Mode.FLOAT
-            if (b.id == ",") uiHandler.postDelayed(floatHold, holdMs)
             dragFromX = x; dragFromShift = calcShift
             performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             invalidate()
@@ -1021,9 +1050,8 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         path += downX; path += downY
         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         mode = if (k.type == KType.DELETE) Mode.DELETE else Mode.KEY
-        if (k.type == KType.SPACE) uiHandler.postDelayed(spaceHold, holdMs + 100L)
+        if (k.type == KType.SPACE && !numPad) uiHandler.postDelayed(spaceHold, holdMs + 100L)
         if (k.type == KType.ENTER) uiHandler.postDelayed(enterHold, holdMs + 100L)
-        if (k.type == KType.UNDO || k.type == KType.REDO) uiHandler.postDelayed(undoHold, holdMs * 3)
         if (k.type == KType.LETTER || k.type == KType.CHAR || k.type == KType.SPLIT || k.type == KType.MODE || k.type == KType.CALC) {
             uiHandler.postDelayed(longPress, holdMs)
         }
@@ -1061,6 +1089,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         val dx = x - downX; val dy = y - downY
         val k = downKey ?: return
         if (hypot(dx, dy) > 0.22f) uiHandler.removeCallbacks(longPress)
+        if (numPad && k.type != KType.SPACE && k.type != KType.DELETE) { path += x; path += y; return }   // no swiping on the pad
 
         when (k.type) {
             KType.LETTER -> {
@@ -1129,12 +1158,20 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         val k = downKey ?: return
         if (mode != Mode.KEY) return
         if (k.type == KType.CALC) {
-            // hold: the calculator itself (a tap opens the number pad in Type mode)
+            // hold: the calculator (a tap gives the number pad over the keys)
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            numPad = false
             floatCard = 1
-            calcTyping = false
-            invalidate()
             mode = Mode.DONE
+            return
+        }
+        if (numPad) {
+            // number pad: only the . , key has a hold (&)
+            if (HexLayout.PAD[k.label] == ".,") {
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                actions.onCalcAmp()
+                mode = Mode.DONE
+            }
             return
         }
         if (k.type == KType.LETTER && k.hold == null) {
@@ -1162,8 +1199,6 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private fun finish() {
         uiHandler.removeCallbacks(longPress)
         uiHandler.removeCallbacks(spaceHold)
-        uiHandler.removeCallbacks(undoHold)
-        uiHandler.removeCallbacks(floatHold)
         val k = downKey
         val latched = ctrl == 2
         when (mode) {
@@ -1223,6 +1258,19 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         val n = path.size
         val dx = if (n >= 2) path[n - 2] - downX else 0f
         val dy = if (n >= 2) path[n - 1] - downY else 0f
+        if (k.type == KType.SPACE && cleanSpace && brushed()) return      // a brush, not a tap
+        if (numPad) {
+            val p = HexLayout.PAD[k.label]
+            when {
+                p != null -> actions.onNumKey(p)
+                k.type == KType.CALC -> numPad = false
+                k.type == KType.SPACE -> actions.onSpace()
+                k.type == KType.ENTER -> actions.onEnter()
+                k.label == HexLayout.PUNCT_CYCLE_KEY -> actions.onTap(k)
+                else -> Unit                     // faded keys do nothing
+            }
+            return
+        }
         when (k.type) {
             KType.LETTER -> {
                 if (dy < -0.35f && abs(dx) < 0.6f * abs(dy)) actions.onText(k.label.uppercase(), fromFlick = true)
@@ -1231,7 +1279,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             KType.CHAR -> actions.onTap(k)
             KType.SPLIT -> actions.onText((if (downY < k.cy) k.top else k.bottom) ?: k.label)
             KType.MODE -> actions.onTap(k)
-            KType.CALC -> floatCard = 1
+            KType.CALC -> numPad = true
             KType.MODE2 -> if (downY < k.cy) actions.onMoreSymbols() else actions.onLetters()
             KType.ABC -> actions.onLetters()
             KType.SPACE -> {
@@ -1247,8 +1295,17 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             KType.SHIFT -> if (k.label.isNotEmpty()) actions.onShift()
             KType.ENTER -> actions.onEnter()
             KType.DELETE -> actions.onDeleteTap()
-            KType.UNDO, KType.REDO -> Unit     // needs a long hold (undoHold)
+            KType.SETTINGS -> actions.onSettingsPanel()
+            KType.WORDS -> actions.onWords()
         }
+    }
+
+    /** A touch on space that was very short or slid about: an accidental brush, not a tap. */
+    private fun brushed(): Boolean {
+        if (SystemClock.uptimeMillis() - downTime < 40) return true
+        var far = 0f
+        for (i in 0 until path.size / 2) far = maxOf(far, hypot(path[2 * i] - downX, path[2 * i + 1] - downY))
+        return far > 0.2f
     }
 
     private val quillHold = Runnable {
@@ -1268,8 +1325,6 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         uiHandler.removeCallbacks(longPress)
         uiHandler.removeCallbacks(spaceHold)
         uiHandler.removeCallbacks(enterHold)
-        uiHandler.removeCallbacks(undoHold)
-        uiHandler.removeCallbacks(floatHold)
         enterArmed = false
         mode = Mode.NONE
         pointerId = -1

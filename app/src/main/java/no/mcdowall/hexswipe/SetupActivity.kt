@@ -48,6 +48,48 @@ class SetupActivity : Activity() {
             setOnClickListener { startActivity(Intent(this@SetupActivity, GuideActivity::class.java)) }
         })
         root.addView(Button(this).apply {
+            text = "📖  My words and My details"
+            setOnClickListener { startActivity(Intent(this@SetupActivity, WordsActivity::class.java)) }
+        })
+
+        // 📝 Notes for Claude: jot requests as you notice them, then send them in one go
+        val prefs0 = getSharedPreferences("hexswipe", Context.MODE_PRIVATE)
+        heading("📝 Notes for Claude")
+        para("Write down anything to change as you notice it. Send shares the notes (with the build number) – paste them into your chat with Claude.")
+        val notes = EditText(this).apply {
+            hint = "e.g. the & key is too easy to hit…"
+            minLines = 4
+            gravity = android.view.Gravity.TOP
+            setText(prefs0.getString("notes", ""))
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun afterTextChanged(e: android.text.Editable?) { prefs0.edit().putString("notes", e?.toString() ?: "").apply() }
+                override fun beforeTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
+            })
+        }
+        root.addView(notes)
+        root.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(Button(this@SetupActivity).apply {
+                text = "Send to Claude"
+                setOnClickListener {
+                    val build = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "?" }
+                    val body = "HexSwipe build $build – notes:\n\n" + notes.text.toString().trim()
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"; putExtra(Intent.EXTRA_TEXT, body)
+                    }, "Send notes"))
+                }
+            })
+            addView(Button(this@SetupActivity).apply {
+                text = "Clear"
+                setOnClickListener { notes.setText("") }
+            })
+        })
+        if (intent?.getBooleanExtra("notes", false) == true) {
+            notes.requestFocus()
+            scroll.post { scroll.smoothScrollTo(0, notes.top) }
+        }
+        root.addView(Button(this).apply {
             text = "1. Turn on HexSwipe"
             setOnClickListener { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
         })
@@ -75,10 +117,15 @@ class SetupActivity : Activity() {
             setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("autocorrect", on).apply() }
             setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt())
         })
-        root.addView(Switch(this).apply {
-            text = "Check spelling before sending (⏎ again sends anyway)"
-            isChecked = prefs.getBoolean("send_check", true)
-            setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("send_check", on).apply() }
+        heading("Settings")
+        for ((key, label) in listOf(
+            "send_check" to "Check spelling before sending (⏎ again sends anyway)",
+            "pad_spaces" to "Number pad: spaces around numbers, + and −",
+            "space_clean" to "Ignore brushes on the space bar (very short or sliding touches)"
+        )) root.addView(Switch(this).apply {
+            text = label
+            isChecked = prefs.getBoolean(key, true)
+            setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(key, on).apply() }
             setPadding(0, (4 * dp).toInt(), 0, (12 * dp).toInt())
         })
         // long-press delay: 150–600 ms in 10 ms steps (space and Enter wait 100 ms longer)
@@ -121,6 +168,13 @@ class SetupActivity : Activity() {
         textSize = 24f
         setTypeface(typeface, Typeface.BOLD)
         setPadding(0, (16 * dp).toInt(), 0, (8 * dp).toInt())
+    })
+
+    private fun heading(t: String) = root.addView(TextView(this).apply {
+        text = t
+        textSize = 18f
+        setTypeface(typeface, Typeface.BOLD)
+        setPadding(0, (18 * dp).toInt(), 0, (4 * dp).toInt())
     })
 
     private fun para(t: String) = root.addView(TextView(this).apply {

@@ -95,6 +95,10 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         learned.addAll(p.getStringSet("learned_all", null) ?: emptySet())
         learned.addAll(p.getStringSet("learned_en", null) ?: emptySet())
         learned.addAll(p.getStringSet("learned_no", null) ?: emptySet())
+        if (p.contains("learned_en") || p.contains("learned_no")) {
+            // fold the old per-language lists into one, so words removed in 📖 My words stay removed
+            p.edit().putStringSet("learned_all", HashSet(learned)).remove("learned_en").remove("learned_no").apply()
+        }
         for (item in (p.getString("usage", "") ?: "").split(';')) {
             val c = item.lastIndexOf(':')
             if (c > 0) item.substring(c + 1).toIntOrNull()?.let { usage[item.substring(0, c)] = it }
@@ -111,6 +115,31 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     private fun prefs() = getSharedPreferences("hexswipe", Context.MODE_PRIVATE)
+
+    // My words, edited in the app (📖): learned words and My details
+    private var wordsRev = -1
+    private var details: List<String> = emptyList()
+
+    private fun reloadWordsIfChanged() {
+        val p = prefs()
+        val rev = p.getInt("words_rev", 0)
+        if (rev == wordsRev) return
+        val first = wordsRev < 0
+        wordsRev = rev
+        details = WordsActivity.DETAILS.mapNotNull { (key, _) -> p.getString(key, "")?.trim()?.takeIf { it.isNotEmpty() } }
+        if (first) return                     // onCreate already loaded the learned words
+        synchronized(learned) {
+            learned.clear()
+            learned.addAll(p.getStringSet("learned_all", null) ?: emptySet())
+        }
+        loadData()                            // rebuild so removed words are really gone
+    }
+
+    /** My details that start with what's being typed (2+ letters). */
+    private fun detailsFor(word: String): List<String> {
+        if (word.length < 2) return emptyList()
+        return details.filter { it.length > word.length && it.startsWith(word, ignoreCase = true) }
+    }
 
     private fun activeLang() = if (norwegian) Lexicon.NO else Lexicon.EN
 
@@ -213,7 +242,13 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         applyLayout()
         updateAutoCaps()
         refreshTyping()
-        if (::view.isInitialized) { view.ctrl = 0; if (numericField) view.floatCard = 1 }   // number box: the number pad
+        padSpaces = prefs().getBoolean("pad_spaces", true)
+        if (::view.isInitialized) {
+            view.ctrl = 0
+            view.cleanSpace = prefs().getBoolean("space_clean", true)
+            if (numericField) view.numPad = true                 // number box: the number pad
+        }
+        reloadWordsIfChanged()
         main.postDelayed({ captureClip() }, 600)
     }
 
@@ -221,7 +256,8 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         super.onFinishInputView(finishingInput)
         stopVoice()
         commitComposing()
-        if (::view.isInitialized) { view.menuPage = 0; view.handwriting = false; view.padMode = 0; view.floatCard = 0 }
+        calcTyped = false
+        if (::view.isInitialized) { view.menuPage = 0; view.handwriting = false; view.padMode = 0; view.floatCard = 0; view.numPad = false; view.ctrl = 0 }
         if (unsaved > 0) saveLearning()
     }
 
@@ -410,6 +446,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             }
             if (fix != null) add(fix, fix)
             add(word, if (known || fix == null) word else "“$word”")
+            for (dt in detailsFor(word)) add(dt, "📇 $dt")      // My details: name, address, email …
             val ctx = contextScores(before)
             for (c in d.lex.completions(lower, 3, activeLang(), ctx, NextWords.Weights.complete)) add(matchCase(c, word), matchCase(c, word))
             main.post {
@@ -979,13 +1016,14 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         return minOf(a, b) to maxOf(a, b)
     }
 
-    // 🧮 calculator: numbers it types get a space before and after
+    // 🧮 number pad: numbers it types get a space before and after (setting "pad_spaces")
     private var calcTyped = false
+    private var padSpaces = true
     private var numericField = false   // the app asked for numbers (amount, phone, PIN …)
 
     override fun onCalcType(text: String) {
         val ic = currentInputConnection ?: return
-        if (numericField) { commitComposing(); ic.commitText(text, 1); return }     // number boxes: just the characters
+        if (numericField || !padSpaces) { commitComposing(); ic.commitText(text, 1); calcTyped = !numericField && padSpaces; return }
         if (text == "+" || text == "-") {
             // + and − always with a space either side
             commitComposing()
@@ -1004,11 +1042,42 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         onText(text)
     }
 
-    // Type mode . , key: a quick second tap turns . into ,
+    /** Number pad overlay (tap 🧮). */
+    override fun onNumKey(p: String) {
+        when (p) {
+            ".," -> padComma()
+            "£€$" -> padCurrency()
+            "−" -> onCalcType("-")
+            else -> onCalcType(p)
+        }
+    }
+
+    // £ € $ key: quick taps cycle
+    private var curTime = 0L
+    private var curIndex = 0
+
+    private fun padCurrency() {
+        val ic = currentInputConnection ?: return
+        val list = listOf("£", "€", "$")
+        val now = SystemClock.uptimeMillis()
+        if (now - curTime < 700 && ic.getTextBeforeCursor(1, 0)?.toString() == list[curIndex]) {
+            curIndex = (curIndex + 1) % list.size
+            ic.beginBatchEdit()
+            ic.deleteSurroundingText(1, 0)
+            ic.commitText(list[curIndex], 1)
+            ic.endBatchEdit()
+        } else {
+            curIndex = 0
+            onCalcType(list[0])
+        }
+        curTime = now
+    }
+
+    // . , key: a quick second tap turns . into ,
     private var commaTime = 0L
     private var commaTail = ""
 
-    override fun onCalcComma() {
+    private fun padComma() {
         val ic = currentInputConnection ?: return
         val now = SystemClock.uptimeMillis()
         if (now - commaTime < 700 && commaTail.isNotEmpty() &&
@@ -1052,29 +1121,17 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         updateAutoCaps()
     }
 
-    /** Ctrl shortcuts (hold ↔ + letter) and the ↶ ↷ keys. */
+    /** Ctrl shortcuts (hold ↔ + letter). */
     override fun onCtrl(id: String) {
         stopProof()
         commitComposing()
         lastCorrection = null
         spaceJustTyped = false
         when (id) {
-            "undo" -> ctrlKey(KeyEvent.KEYCODE_Z)
-            "redo" -> ctrlKey(KeyEvent.KEYCODE_Z, shiftToo = true)
             "highlight" -> highlightWord()
             "translate" -> translate()
             else -> onMenu(id)            // copy, cut, paste, selectall, search, clips, case, check
         }
-    }
-
-    /** Ctrl+key as if from a hardware keyboard: apps handle Ctrl+Z / Ctrl+Shift+Z as undo / redo. */
-    private fun ctrlKey(code: Int, shiftToo: Boolean = false) {
-        val ic = currentInputConnection ?: return
-        var meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
-        if (shiftToo) meta = meta or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
-        val now = SystemClock.uptimeMillis()
-        ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0, meta))
-        ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0, meta))
     }
 
     /** Ctrl+H: highlight the word at the cursor; again, and the highlight grows by the next word. */
@@ -1100,7 +1157,8 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         ic.setSelection(et.startOffset + a, et.startOffset + b)
     }
 
-    /** Ctrl+T: Norwegian → English, on the phone. The highlighted text, or the whole box if nothing is. */
+    /** Ctrl+T: works out the language and translates to the other one (Norwegian ↔ English), on the phone.
+     *  The highlighted text, or the whole box if nothing is highlighted. */
     private fun translate() {
         val ic = currentInputConnection ?: return
         val et = ic.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = 20000 }, 0)
@@ -1117,7 +1175,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             text = all
         }
         flash("🌐 Translating…")
-        Translate.noToEn(text, { msg -> flash(msg) }) { out ->
+        Translate.toOther(text, norwegian, { msg -> flash(msg) }) { out ->
             main.post {
                 val ic2 = currentInputConnection
                 if (out == null || ic2 == null) { flash("Translation failed – check your connection the first time"); return@post }
@@ -1129,7 +1187,47 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         }
     }
 
+    private val switches = listOf("autocorrect", "send_check", "pad_spaces", "space_clean")
+
+    /** ⚙ top-left: quick switches over the keys, plus links into the app. */
+    override fun onSettingsPanel() {
+        commitComposing()
+        val p = prefs()
+        view.settings = switches.map { it to p.getBoolean(it, true) }
+        view.menuPage = 3
+    }
+
+    /** 📖 top-right: My words (learned words and My details) in the app. */
+    override fun onWords() = openApp(WordsActivity::class.java)
+
+    private fun openApp(cls: Class<*>, extra: String? = null) {
+        view.menuPage = 0
+        try {
+            startActivity(Intent(this, cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply { if (extra != null) putExtra(extra, true) })
+        } catch (_: Exception) {}
+    }
+
+    private fun toggleSetting(id: String) {
+        val p = prefs()
+        val on = !p.getBoolean(id, true)
+        p.edit().putBoolean(id, on).apply()
+        when (id) {
+            "autocorrect" -> autocorrect = on
+            "pad_spaces" -> padSpaces = on
+            "space_clean" -> view.cleanSpace = on
+        }
+        view.settings = switches.map { it to p.getBoolean(it, true) }
+        view.invalidate()
+    }
+
     override fun onMenu(id: String) {
+        when {
+            id.startsWith("set:") -> { toggleSetting(id.removePrefix("set:")); return }
+            id == "words" -> { openApp(WordsActivity::class.java); return }
+            id == "notes" -> { openApp(SetupActivity::class.java, "notes"); return }
+            id == "app" -> { openApp(SetupActivity::class.java); return }
+            id == "guide" -> { openApp(GuideActivity::class.java); return }
+        }
         val ic = currentInputConnection ?: return
         fun close() { view.menuPage = 0 }
         when {

@@ -17,14 +17,15 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | Delete key | press and drag left | delete letters live, faster the further you go; drag back right in the same stroke to put them back |
 | Symbol page | | all symbols, no digits (numbers come from the pad) |
 | Delete key | drag up | restore the last deleted text |
-| Space (yellow) | tap | space |
+| Space (yellow) | tap | space (very short or sliding brushes are ignored – switch in ⚙) |
 | Colours | | lighter grey keys have something extra on hold (&() card, ? on the punctuation key, emoji on Enter – Enter shows a small 😊); yellow = space and calculator |
-| Calculator key (yellow) | tap / hold | tap: floating number pad in phone order (1 2 3 at the top) that types into your text. Numbers, + and − get a space either side; / divides; the . , key gives . then , on a quick second tap, and & on hold. Boxes that want a number (amounts, phone numbers, PINs) open the pad by themselves, without the extra spaces · hold: calculator mode – work out a sum, then Insert. Drag the display to move it |
+| Calculator key (yellow) | tap / hold | tap: numbers drawn over the keys in phone order (1 2 3 on the top row … 0 at the bottom), with + − × / % ( ) = and a £ → € → $ key; the other keys fade. Numbers, + and − get a space either side (switch in ⚙); the . , key gives . then , on a quick second tap, and & on hold; tap ABC to go back. Boxes that want a number open it by themselves, without the spaces · hold: calculator – work out a sum, then Insert |
 | Right space (↔) | drag left or right | move the cursor; hold at the screen edge to keep it moving (speeds up). Hold: Ctrl (see below). Double-tap: cursor mode – the whole keyboard is a trackpad; double-tap again to finish |
 | Enter | hold | emoji |
 | Calculator | type =sum, e.g. =125*12 or =1500*1,25 | answer in the bar; tap it to replace the sum, or the second option to keep "sum = answer". Works with + - * / × ÷ ^ % and brackets |
-| Ctrl (hold ↔, other thumb taps a key; or hold, let go, then tap) | C X V A Z Y S T H K U E | copy, cut, paste, select all, undo, redo, web search, translate Norwegian → English (on the phone; language pack downloads once), highlight word (again = next word too), clipboard history (last 10), change case (lower → Title → UPPER), spell check. The shortcut keys show their symbols while Ctrl is on; other keys type as normal |
-| ↶ / ↷ (top corners) | hold a little longer | undo / redo |
+| Ctrl (hold ↔, other thumb taps a key; or hold, let go, then tap) | C X V A S T H K U E | copy, cut, paste, select all, web search, translate (detects Norwegian or English and turns it into the other; on the phone, language packs download once), highlight word (again = next word too), clipboard history (last 10), change case, spell check. Shortcut keys show their symbols; the rest fade |
+| ⚙ (top left) | tap | quick settings over the keys: autocorrect, check before sending, spaces round numbers, ignore space brushes; My words, Notes for Claude, all settings, guide |
+| 📖 (top right) | tap | My words in the app: My details (name, address, email, phone…) offered in the bar when you type their first two letters, and learned words to add, change or remove |
 | Shift | tap / double tap | next letter capital / caps lock |
 | Suggestion bar | tap a word | swap the swiped word |
 | Suggestion bar, left end | 🪶 tap / hold | handwriting pad (Google ML Kit, on-device) / voice typing (follows EN/NO) |
@@ -33,6 +34,7 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | & | anywhere | always typed with a space before and after |
 | Brackets | ( [ { | close themselves; typing the closing one steps over it; ⌫ on an empty pair removes both |
 | Spell check | Ctrl + E (hold ↔, tap E) | steps through unknown words, repeated words, EN/NO mix-ups (its/it's, then/than, could of, og/å, de/dem, når/da), spacing, missing capitals, unclosed brackets/quotes: tap the fix, Skip, or + My word. Runs on the phone |
+| Notes for Claude | app → 📝 | write down changes you want; Send shares them with the build number |
 | Enter where it sends | tap | checks spelling first if anything looks wrong; tap ⏎ again to send anyway (switch off in settings) |
 
 Swiping passes over o for ø and a for å/æ; the suggestion bar offers the other spelling (for / før).

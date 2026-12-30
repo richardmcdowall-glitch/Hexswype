@@ -15,8 +15,8 @@ enum class KType {
     MODE,        // letters page: taps cycle & ( ), hold = floating symbols card
     MODE2,       // symbol pages: top half = other symbol page, bottom half = ABC
     ABC,         // back to letters
-    UNDO,        // top-left edge: hold (longer) to undo
-    REDO         // top-right edge: hold (longer) to redo
+    SETTINGS,    // top-left edge: quick settings panel
+    WORDS        // top-right edge: My words (learned words, My details) in the app
 }
 
 /**
@@ -65,7 +65,7 @@ object HexLayout {
         k += letter("y", offX(3), 0)
         k += letter("i", offX(4), 0)
         k += letter("o", offX(5), 0, "ø")
-        undoRedo(k)
+        corners(k)
         // Row 1: q a r g u l p
         k += letter("q", fullX(0), 1)
         k += letter("a", fullX(1), 1, "å", "æ")
@@ -112,16 +112,28 @@ object HexLayout {
 
     const val PUNCT_CYCLE_KEY = ".,!"
 
-    /** Undo (top left) and redo (top right) in the edge gaps of the top row, like ⇧ and ⌫. */
-    private fun undoRedo(k: MutableList<Key>) {
-        k += Key(KType.UNDO, "↶", 0.25f, cy(0), edge = true)
-        k += Key(KType.REDO, "↷", 6.75f, cy(0), edge = true)
+    /** ⚙ settings (top left) and 📖 My words (top right) in the edge gaps of the top row, like ⇧ and ⌫. */
+    private fun corners(k: MutableList<Key>) {
+        k += Key(KType.SETTINGS, "⚙", 0.25f, cy(0), edge = true)
+        k += Key(KType.WORDS, "📖", 6.75f, cy(0), edge = true)
     }
+
+    /**
+     * Tap 🧮: the number pad drawn over the letter keys (label → what it types), phone order.
+     * Keys not listed fade out, apart from 🧮 (back to letters), space, ⌫, ⏎ and the punctuation key.
+     */
+    val PAD = mapOf(
+        "w" to "(", "e" to "1", "t" to "2", "y" to "3", "i" to "+", "o" to "−",
+        "q" to ")", "a" to "%", "r" to "4", "g" to "5", "u" to "6", "l" to "×", "p" to "/",
+        "@:" to "£€$", "f" to "=", "h" to ".,",          // "@:" is AT_CYCLE_KEY
+        "d" to "7", "n" to "8", "m" to "9",
+        "v" to "0"
+    )
 
     /** Hold the space bar for Ctrl: these letters become shortcuts (id, symbol); the rest type as usual. */
     val CTRL = mapOf(
         "c" to ("copy" to "📋"), "x" to ("cut" to "✂️"), "v" to ("paste" to "📥"), "a" to ("selectall" to "▦"),
-        "z" to ("undo" to "↶"), "y" to ("redo" to "↷"), "s" to ("search" to "🔍"), "t" to ("translate" to "🌐"),
+        "s" to ("search" to "🔍"), "t" to ("translate" to "🌐"),
         "h" to ("highlight" to "🖍️"), "k" to ("clips" to "🗂️"), "u" to ("case" to "🔠"), "e" to ("check" to "✓")
     )
     const val AT_CYCLE_KEY = "@:"
@@ -155,7 +167,7 @@ object HexLayout {
     /** 123 page, as on Typewise. */
     fun symbols(): List<Key> {
         val k = mutableListOf<Key>()
-        undoRedo(k)
+        corners(k)
         // Row 0: [~ ^] ! ? ; ' [> <]      (numbers come from the 🧮 pad)
         k += split("~", "^", offX(0), 0)
         listOf("!", "?", ";", "'").forEachIndexed { c, s -> k += ch(s, offX(c + 1), 0) }
@@ -187,7 +199,7 @@ object HexLayout {
     /** Second symbol page: maths and currency. */
     fun symbols2(): List<Key> {
         val k = mutableListOf<Key>()
-        undoRedo(k)
+        corners(k)
         // Row 0: maths
         listOf("±", "×", "÷", "≈", "≠", "√").forEachIndexed { c, s -> k += ch(s, offX(c), 0) }
         // Row 1: more maths
