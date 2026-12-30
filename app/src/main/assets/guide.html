@@ -118,7 +118,7 @@
       <tr><td>Bar</td><td>🪶 tap = handwriting, hold = voice · EN/NO language · blue word = autocorrect (delete undoes)</td></tr>
       <tr><td>Calculator in text</td><td>=125*12 → tap the answer</td></tr>
       <tr><td>Brackets</td><td>( gives () · ) steps over · ⌫ removes an empty pair</td></tr>
-      <tr><td>Hold Enter</td><td>emoji · 🔍 tab: type to search</td></tr>
+      <tr><td>Hold Enter</td><td>emoji in the bar · type to search · ▦ = all emoji</td></tr>
       <tr><td>Sending</td><td>where ⏎ sends, HexSwipe checks spelling first · ⏎ again sends anyway</td></tr>
     </table>
   </details>
@@ -327,7 +327,7 @@ const LESSONS = [
     demo: async c => { await tapKey(c, 'calc', '🖩'); c.bar('=125×12'); await c.wait(700);
       c.bar('= 1500', true); await c.wait(600); } },
   { id: 'emoji', icon: '😊', title: 'Emoji',
-    how: 'Hold <kbd>⏎</kbd> for emoji. Your recent emoji come first; tabs along the bottom change page. Tap 🔍 and type a word (heart, laugh, kaffe, takk…) – matches appear in the bar; tap one to add it. ⏎ or tapping the search word stops searching.',
+    how: 'Hold <kbd>⏎</kbd>: your recent emoji appear in the bar. Type a word (heart, laugh, kaffe, takk…) and the bar shows matches; tap one to add it. Tap <b>▦</b> at the end of the bar for all emoji by page. ⏎ or tapping your search word stops.',
     goal: 'Add any emoji', check: v => emojiRe.test(v),
     demo: async c => { await holdKey(c, 'enter', '😊');
       c.bar('😀 😂 🥰 👍 🎉 ❤️'); await c.wait(900); } },

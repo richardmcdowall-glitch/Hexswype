@@ -877,10 +877,19 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         refreshTyping()
     }
 
+    /** Hold ⏎: emoji search straight away – your recent emoji in the bar, type to find others, ▦ for all. */
     override fun onEmojiPanel() {
         commitComposing()
         lastCorrection = null
         spaceJustTyped = false
+        emojiQuery = ""
+        showEmojiHits()
+    }
+
+    override fun onEmojiGrid() {
+        emojiQuery = null
+        view.emojiSearch = null
+        view.emojiHits = emptyList()
         emoji = true
         applyLayout()
     }
@@ -892,13 +901,6 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             val name = try { android.icu.lang.UCharacter.getName(e.codePointAt(0)) ?: "" } catch (_: Exception) { "" }
             e to (name.lowercase().split(' ', '-') + (EMOJI_WORDS[e] ?: emptyList())).filter { it.length > 1 }
         }
-    }
-
-    override fun onEmojiSearch() {
-        emoji = false
-        applyLayout()
-        emojiQuery = ""
-        showEmojiHits()
     }
 
     override fun onEmojiSearchEnd() {
@@ -917,7 +919,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         val q = emojiQuery ?: return
         view.emojiSearch = q
         val parts = q.trim().split(' ').filter { it.isNotEmpty() }
-        view.emojiHits = if (parts.isEmpty()) recentEmoji.take(7) else emojiIndex.filter { (_, words) ->
+        view.emojiHits = if (parts.isEmpty()) (recentEmoji + EmojiData.pages[0].second).distinct().take(7) else emojiIndex.filter { (_, words) ->
             parts.all { p -> words.any { it.startsWith(p) } }
         }.map { it.first }.take(7)
     }

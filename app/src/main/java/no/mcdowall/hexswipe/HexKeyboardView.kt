@@ -53,8 +53,8 @@ interface KeyboardActions {
     fun onLetters()
     fun onEmojiPanel()
     fun onEmoji(emoji: String)
-    fun onEmojiSearch()                    // 🔍 on the emoji panel: type to find emoji
     fun onEmojiSearchEnd()
+    fun onEmojiGrid()                      // ▦ at the end of the search bar: all emoji
     fun onCandidate(index: Int)
     fun onLanguage()
     fun onVoice()
@@ -360,7 +360,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     // ---------------------------------------------------------------- floating cards
 
     private fun cardRect(): RectF {
-        val w = width * 0.74f
+        val w = width * 0.96f
         val h = HexLayout.HEIGHT * u
         val maxShift = (width - w) / 2f - 0.05f * u
         calcShift = calcShift.coerceIn(-maxShift, maxShift)
@@ -374,14 +374,14 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         val g = 0.06f * u
         run {
             // top row: Insert, close
-            val topH = 0.55f * u
+            val topH = 0.48f * u
             val third = c.width() / 3f
             out += PanelButton("insert", "", "Insert ⤓",
                 RectF(c.left + g, c.top + g, c.right - third * 0.6f - g, c.top + topH))
             out += PanelButton("close", "", "✕", RectF(c.right - third * 0.6f + g, c.top + g, c.right - g, c.top + topH))
             // display (drag it to move the card)
             val dispTop = c.top + topH + g
-            val dispBottom = dispTop + 0.72f * u
+            val dispBottom = dispTop + 0.62f * u
             out += PanelButton("display", "", "", RectF(c.left + g, dispTop, c.right - g, dispBottom))
             // keys
             val rows = listOf(
@@ -434,7 +434,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 b.id == "insert" -> Color.rgb(48, 48, 56)
                 else -> cKey
             }
-            canvas.drawRoundRect(r, 0.14f * u, 0.14f * u, keyPaint)
+            wideHex(r); canvas.drawPath(hexPath, keyPaint)          // calculator keys are hexes too
             textPaint.textSize = if (b.label.length > 3) 0.26f * u else 0.36f * u
             textPaint.color = if (b.id == "=") Color.rgb(30, 24, 6) else Color.WHITE
             canvas.drawText(b.label, r.centerX(), r.centerY() - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
@@ -612,11 +612,11 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         val sideW = bar.width() * 0.15f
         out += EmojiTarget(EM_ABC, rect = RectF(bar.left, bar.top, bar.left + sideW, bar.bottom))
         out += EmojiTarget(EM_DEL, rect = RectF(bar.right - sideW, bar.top, bar.right, bar.bottom))
-        val tabs = listOf("🔍", "🕘") + EmojiData.pages.map { it.first }
+        val tabs = listOf("🕘") + EmojiData.pages.map { it.first }
         val tabW = (bar.width() - 2 * sideW) / tabs.size
         tabs.forEachIndexed { i, icon ->
             val l = bar.left + sideW + i * tabW
-            out += EmojiTarget(EM_TAB, icon, page = i - 2, rect = RectF(l, bar.top, l + tabW, bar.bottom))
+            out += EmojiTarget(EM_TAB, icon, page = i - 1, rect = RectF(l, bar.top, l + tabW, bar.bottom))
         }
         return out
     }
@@ -680,6 +680,14 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         }
     }
 
+    /** Emoji search bar: width of the typed text (none until you type), width of one match, where ▦ starts. */
+    private fun emojiBarLayout(areaL: Float, areaW: Float, q: String): Triple<Float, Float, Float> {
+        val gridW = 0.8f * u
+        val qW = if (q.isEmpty()) 0f else areaW * 0.22f
+        val cell = (areaW - qW - gridW) / EMOJI_HITS
+        return Triple(qW, cell, areaL + areaW - gridW)
+    }
+
     private fun slotLeft() = micW + padX
     private fun slotW() = (width - langW - padX - slotLeft()) / 3f
 
@@ -704,22 +712,28 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         val p = preview ?: barMessage
         val q = emojiSearch
         if (q != null) {
-            // 🔍 emoji search: what you've typed, then the matches
-            val qW = areaW * 0.3f
-            textPaint.textSize = 0.28f * u
-            textPaint.color = Color.rgb(200, 200, 205)
-            canvas.drawText(ellipsize("🔍 " + q.ifEmpty { "type…" }, qW * 0.95f), areaL + qW / 2f, mid2, textPaint)
-            textPaint.color = Color.WHITE
+            // emoji search: what you've typed (once you type), the matches, then ▦ for all emoji
+            val (qW, cell, gridX) = emojiBarLayout(areaL, areaW, q)
+            if (q.isNotEmpty()) {
+                textPaint.textSize = 0.28f * u
+                textPaint.color = Color.rgb(200, 200, 205)
+                canvas.drawText(ellipsize(q, qW * 0.92f), areaL + qW / 2f, mid2, textPaint)
+                textPaint.color = Color.WHITE
+            }
             textPaint.textSize = 0.4f * u
-            val cell = (areaW - qW) / EMOJI_HITS
             val mid3 = barH * 0.5f - (textPaint.descent() + textPaint.ascent()) / 2
             if (emojiHits.isEmpty() && q.isNotEmpty()) {
                 textPaint.textSize = 0.26f * u
                 textPaint.color = Color.rgb(150, 150, 160)
-                canvas.drawText("no match", areaL + qW + (areaW - qW) / 2f, mid2, textPaint)
+                canvas.drawText("no match", (areaL + qW + gridX) / 2f, mid2, textPaint)
                 textPaint.color = Color.WHITE
             }
             for ((i, e) in emojiHits.take(EMOJI_HITS).withIndex()) canvas.drawText(e, areaL + qW + cell * (i + 0.5f), mid3, textPaint)
+            keyPaint.color = cKey
+            val g = RectF(gridX + 4f, barH * 0.16f, areaL + areaW - 4f, barH * 0.84f)
+            canvas.drawRoundRect(g, barH * 0.25f, barH * 0.25f, keyPaint)
+            textPaint.textSize = 0.3f * u
+            canvas.drawText("▦", g.centerX(), mid2, textPaint)
         } else if (p != null) {
             textPaint.color = if (preview != null) Color.rgb(255, 140, 130) else Color.rgb(200, 200, 205)
             canvas.drawText(ellipsize(p, areaW * 0.96f), areaL + areaW / 2f, mid2, textPaint)
@@ -746,6 +760,17 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         var t = s
         while (t.length > 1 && textPaint.measureText("…$t") > maxW) t = t.substring(1)
         return "…$t"
+    }
+
+    /** A hexagon stretched to fill [r]: pointed ends left and right, flat top and bottom. */
+    private fun wideHex(r: RectF) {
+        val d = minOf(r.height() * 0.34f, r.width() * 0.25f)
+        hexPath.reset()
+        hexPath.moveTo(r.left, r.centerY())
+        hexPath.lineTo(r.left + d, r.top); hexPath.lineTo(r.right - d, r.top)
+        hexPath.lineTo(r.right, r.centerY())
+        hexPath.lineTo(r.right - d, r.bottom); hexPath.lineTo(r.left + d, r.bottom)
+        hexPath.close()
     }
 
     private fun hex(cx: Float, cy: Float, radius: Float) {
@@ -1218,7 +1243,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             Mode.EMOJI -> emojiTarget?.let { t ->
                 when (t.kind) {
                     EM_EMOJI -> actions.onEmoji(t.value)
-                    EM_TAB -> if (t.page == -2) actions.onEmojiSearch() else { emojiPage = t.page; invalidate() }
+                    EM_TAB -> { emojiPage = t.page; invalidate() }
                     EM_ABC -> actions.onLetters()
                 }
             }
@@ -1317,13 +1342,15 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
 
     private fun barTap(x: Float) {
         if (x > width - langW - padX * 2) { actions.onLanguage(); return }
-        if (emojiSearch != null && x >= slotLeft()) {
-            val areaW = width - langW - padX - slotLeft()
-            val qW = areaW * 0.3f
-            val off = x - slotLeft() - qW
-            if (off < 0) { actions.onEmojiSearchEnd(); return }          // tap the query: stop searching
-            val i = (off / ((areaW - qW) / EMOJI_HITS)).toInt()
-            emojiHits.getOrNull(i)?.let { actions.onEmoji(it) }
+        val q = emojiSearch
+        if (q != null && x >= slotLeft()) {
+            val areaL = slotLeft()
+            val (qW, cell, gridX) = emojiBarLayout(areaL, width - langW - padX - areaL, q)
+            when {
+                x >= gridX -> actions.onEmojiGrid()
+                x < areaL + qW -> actions.onEmojiSearchEnd()               // tap what you typed: stop searching
+                else -> emojiHits.getOrNull(((x - areaL - qW) / cell).toInt())?.let { actions.onEmoji(it) }
+            }
             return
         }
         if (x < slotLeft()) { if (listening) actions.onVoice() else actions.onQuill(); return }
