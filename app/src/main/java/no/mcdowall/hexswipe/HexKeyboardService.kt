@@ -116,6 +116,30 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
 
     private fun prefs() = getSharedPreferences("hexswipe", Context.MODE_PRIVATE)
 
+    companion object {
+        /** Everyday search words the Unicode names lack (English and Norwegian). */
+        private val EMOJI_WORDS: Map<String, List<String>> = mapOf(
+            "😂" to listOf("lol", "laugh", "latter", "le"), "🤣" to listOf("lol", "laugh", "latter", "rofl"),
+            "😀" to listOf("smile", "happy", "smil", "glad"), "😊" to listOf("smile", "happy", "smil", "glad", "blush"),
+            "🙂" to listOf("smile", "smil"), "😍" to listOf("love", "elsker", "forelsket"), "🥰" to listOf("love", "elsker"),
+            "😘" to listOf("kiss", "kyss"), "😢" to listOf("sad", "cry", "trist", "gråte"), "😭" to listOf("sad", "cry", "trist", "gråte"),
+            "😡" to listOf("angry", "sint"), "😠" to listOf("angry", "sint"), "🤔" to listOf("think", "hmm", "tenke"),
+            "😴" to listOf("sleep", "tired", "sove", "trøtt"), "🥳" to listOf("party", "fest", "bursdag", "birthday"),
+            "😎" to listOf("cool", "kul"), "🙄" to listOf("eyeroll", "himle"), "😉" to listOf("wink", "blunk"),
+            "👍" to listOf("ok", "yes", "like", "ja", "bra", "tommel"), "👎" to listOf("no", "nei", "dislike", "tommel"),
+            "👌" to listOf("ok", "perfect", "perfekt"), "🙏" to listOf("thanks", "please", "takk", "pray"),
+            "👏" to listOf("clap", "bravo", "klapp"), "💪" to listOf("strong", "gym", "sterk"), "👋" to listOf("hi", "bye", "hei", "hade", "wave"),
+            "❤️" to listOf("heart", "love", "hjerte", "elsker", "red", "rød"), "💔" to listOf("heart", "broken", "hjerte", "knust"),
+            "🔥" to listOf("fire", "hot", "lit", "brann", "ild"), "✨" to listOf("sparkle", "glitter"), "💯" to listOf("hundred", "100"),
+            "✅" to listOf("done", "check", "yes", "ferdig", "ja"), "❌" to listOf("no", "wrong", "nei", "feil"),
+            "🐶" to listOf("dog", "hund", "valp"), "🐱" to listOf("cat", "katt"), "🎉" to listOf("party", "fest", "gratulerer", "congrats"),
+            "☕" to listOf("coffee", "kaffe"), "🍺" to listOf("beer", "øl", "pils"), "🍷" to listOf("wine", "vin"),
+            "☀️" to listOf("sun", "sol"), "🌧️" to listOf("rain", "regn"), "❄️" to listOf("snow", "snø", "cold", "kald"),
+            "🚲" to listOf("bike", "sykkel", "cycle"), "🚗" to listOf("car", "bil"), "🏠" to listOf("home", "house", "hjem", "hus"),
+            "🎂" to listOf("birthday", "cake", "bursdag", "kake"), "🎄" to listOf("christmas", "jul", "tree", "juletre")
+        )
+    }
+
     // My words, edited in the app (📖): learned words and My details
     private var wordsRev = -1
     private var details: List<String> = emptyList()
@@ -257,7 +281,8 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         stopVoice()
         commitComposing()
         calcTyped = false
-        if (::view.isInitialized) { view.menuPage = 0; view.handwriting = false; view.padMode = 0; view.floatCard = 0; view.numPad = false; view.ctrl = 0 }
+        emojiQuery = null
+        if (::view.isInitialized) { view.emojiSearch = null; view.emojiHits = emptyList(); view.menuPage = 0; view.handwriting = false; view.padMode = 0; view.floatCard = 0; view.numPad = false; view.ctrl = 0 }
         if (unsaved > 0) saveLearning()
     }
 
@@ -497,6 +522,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onTap(key: Key) {
+        if (emojiQuery != null) { onText(key.label); return }
         val items = HexLayout.tapCycle(key)
         if (items == null) { onText(key.label); return }
         val ic = currentInputConnection ?: return
@@ -546,6 +572,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onText(text: String, fromFlick: Boolean) {
+        if (emojiQuery != null) { emojiType(text); return }
         stopProof()
         val ic = currentInputConnection ?: return
         lastCorrection = null
@@ -601,6 +628,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onSwipe(path: FloatArray) {
+        if (emojiQuery != null) return
         stopProof()
         val ic = currentInputConnection ?: return
         val dec = data?.decoder ?: return
@@ -665,6 +693,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onSpace() {
+        if (emojiQuery != null) { emojiType(" "); return }
         stopProof()
         val ic = currentInputConnection ?: return
         lastCorrection = null
@@ -704,6 +733,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onDeleteTap() {
+        emojiQuery?.let { q -> if (q.isEmpty()) onEmojiSearchEnd() else { emojiQuery = q.dropLast(1); showEmojiHits() }; return }
         stopProof()
         val ic = currentInputConnection ?: return
         spaceJustTyped = false
@@ -790,6 +820,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
     }
 
     override fun onEnter() {
+        if (emojiQuery != null) { onEmojiSearchEnd(); return }
         val ic = currentInputConnection ?: return
         lastCorrection = null
         spaceJustTyped = false
@@ -854,7 +885,45 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         applyLayout()
     }
 
+    // 🔍 emoji search: letters you type go into the search, matches show in the bar
+    private var emojiQuery: String? = null
+    private val emojiIndex: List<Pair<String, List<String>>> by lazy {
+        EmojiData.pages.flatMap { it.second }.distinct().map { e ->
+            val name = try { android.icu.lang.UCharacter.getName(e.codePointAt(0)) ?: "" } catch (_: Exception) { "" }
+            e to (name.lowercase().split(' ', '-') + (EMOJI_WORDS[e] ?: emptyList())).filter { it.length > 1 }
+        }
+    }
+
+    override fun onEmojiSearch() {
+        emoji = false
+        applyLayout()
+        emojiQuery = ""
+        showEmojiHits()
+    }
+
+    override fun onEmojiSearchEnd() {
+        emojiQuery = null
+        view.emojiSearch = null
+        view.emojiHits = emptyList()
+        refreshTyping()
+    }
+
+    private fun emojiType(text: String) {
+        emojiQuery = ((emojiQuery ?: "") + text.lowercase()).take(30)
+        showEmojiHits()
+    }
+
+    private fun showEmojiHits() {
+        val q = emojiQuery ?: return
+        view.emojiSearch = q
+        val parts = q.trim().split(' ').filter { it.isNotEmpty() }
+        view.emojiHits = if (parts.isEmpty()) recentEmoji.take(7) else emojiIndex.filter { (_, words) ->
+            parts.all { p -> words.any { it.startsWith(p) } }
+        }.map { it.first }.take(7)
+    }
+
     override fun onEmoji(emoji: String) {
+        if (emojiQuery != null) onEmojiSearchEnd()
         val ic = currentInputConnection ?: return
         commitComposing()
         lastCorrection = null

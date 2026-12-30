@@ -53,6 +53,8 @@ interface KeyboardActions {
     fun onLetters()
     fun onEmojiPanel()
     fun onEmoji(emoji: String)
+    fun onEmojiSearch()                    // 🔍 on the emoji panel: type to find emoji
+    fun onEmojiSearchEnd()
     fun onCandidate(index: Int)
     fun onLanguage()
     fun onVoice()
@@ -78,6 +80,10 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     var emojiRecents: List<String> = emptyList()
         set(v) { field = v; invalidate() }
     private var emojiPage = 0                      // -1 = recently used
+    var emojiSearch: String? = null                // 🔍 emoji search: what you've typed (letters go here, not into the text)
+        set(v) { field = v; invalidate() }
+    var emojiHits: List<String> = emptyList()
+        set(v) { field = v; invalidate() }
     var highlightFirst = false                     // first suggestion is an autocorrection (shown blue)
         set(v) { field = v; invalidate() }
     var listening = false                          // voice typing active
@@ -89,7 +95,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     var clips: List<String> = emptyList()
     var padMode = 0                                // 0 off, 1 cursor mode (double-tap ↔)
         set(v) { field = v; invalidate() }
-    var floatCard = 0                              // 0 none, 1 calculator (hold 🧮), 2 symbols (hold &())
+    var floatCard = 0                              // 0 none, 1 calculator (hold 🧮)
         set(v) {
             if (v == 1 && field != 1) calcExpr = ""
             field = v; floatTarget = null; invalidate()
@@ -354,11 +360,11 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     // ---------------------------------------------------------------- floating cards
 
     private fun cardRect(): RectF {
-        val w = if (floatCard == 1) width * 0.74f else width * 0.88f
+        val w = width * 0.74f
         val h = HexLayout.HEIGHT * u
         val maxShift = (width - w) / 2f - 0.05f * u
         calcShift = calcShift.coerceIn(-maxShift, maxShift)
-        val left = (width - w) / 2f + (if (floatCard == 1) calcShift else 0f)
+        val left = (width - w) / 2f + calcShift
         return RectF(left, barH + 0.06f * u, left + w, barH + 0.06f * u + h)
     }
 
@@ -366,7 +372,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         val out = ArrayList<PanelButton>()
         val c = cardRect()
         val g = 0.06f * u
-        if (floatCard == 1) {
+        run {
             // top row: Insert, close
             val topH = 0.55f * u
             val third = c.width() / 3f
@@ -395,26 +401,6 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                     out += PanelButton(label, "", label, RectF(l, t, l + cellW - g, t + cellH - g))
                 }
             }
-        } else {
-            val rows = listOf(
-                listOf("(", ")", "[", "]", "{", "}"),
-                listOf("\"", "'", "«", "»", "“", "”"),
-                listOf("#", "%", "_", "&", "/", "\\"),
-                listOf("€", "£", "$", "~", "^", "|")
-            )
-            val bottomH = 0.7f * u
-            val cellW = (c.width() - g) / 6f
-            val cellH = (c.height() - bottomH - 2 * g) / rows.size
-            rows.forEachIndexed { r, row ->
-                row.forEachIndexed { col, label ->
-                    val l = c.left + g + col * cellW
-                    val t = c.top + g + r * cellH
-                    out += PanelButton("sym:$label", "", label, RectF(l, t, l + cellW - g, t + cellH - g))
-                }
-            }
-            val bt = c.bottom - bottomH
-            out += PanelButton("all", "", "⋯  All symbols", RectF(c.left + g, bt, c.centerX() - g / 2, c.bottom - g))
-            out += PanelButton("close", "", "✕", RectF(c.centerX() + g / 2, bt, c.right - g, c.bottom - g))
         }
         return out
     }
@@ -443,9 +429,9 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             keyPaint.color = when {
                 pressedId == b.id -> cKeyPressed
                 b.id == "=" -> cCalc
-                b.id in setOf("÷", "×", "−", "+", "%", "( )") -> Color.rgb(52, 62, 92)
+                b.id in setOf("/", "×", "−", "+", "%", "( )") -> Color.rgb(52, 62, 92)
                 b.id == "close" -> Color.rgb(60, 40, 44)
-                b.id == "mode" || b.id == "insert" || b.id == "all" -> Color.rgb(48, 48, 56)
+                b.id == "insert" -> Color.rgb(48, 48, 56)
                 else -> cKey
             }
             canvas.drawRoundRect(r, 0.14f * u, 0.14f * u, keyPaint)
@@ -487,8 +473,6 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         when {
             id == "close" -> floatCard = 0
             id == "display" -> Unit
-            id == "all" -> { floatCard = 0; actions.onSymbols() }
-            id.startsWith("sym:") -> { actions.onText(id.removePrefix("sym:")); floatCard = 0 }
             id == "insert" -> {
                 val out = calcResult() ?: calcExpr
                 if (out.isNotEmpty()) { actions.onCalcType(out); actions.onCalcClosed() }   // answer, spaced
@@ -527,11 +511,11 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             val items = settings.map { (id, on) -> Triple("set:$id", if (on) "✅" else "⬜", settingLabel(id)) } + listOf(
                 Triple("words", "📖", "My words"), Triple("notes", "📝", "Notes for Claude"),
                 Triple("app", "⚙", "All settings"), Triple("guide", "✨", "Guide"))
-            val w = width / 4f
-            val h = gridH / 2f
+            val w = width / 2f
+            val h = gridH / 4f
             items.take(8).forEachIndexed { i, (id, icon, label) ->
-                val l = (i % 4) * w
-                val t = barH + (i / 4) * h
+                val l = (i % 2) * w
+                val t = barH + (i / 2) * h
                 out += PanelButton(id, icon, label, RectF(l + gap, t + gap, l + w - gap, t + h - gap))
             }
             out += PanelButton("close", "✖", "Close", RectF(gap, top + gap, width - gap, top + rowH - gap))
@@ -569,9 +553,9 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 textPaint.textSize = 0.28f * u
                 canvas.drawText(ellipsize(b.label, b.rect.width() * 0.9f), b.rect.centerX(),
                     b.rect.centerY() - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
-            } else if (b.rect.height() < 0.9f * u) {
-                // bottom row: icon + label on one line
-                textPaint.textSize = 0.3f * u
+            } else if (b.rect.height() < 0.9f * u || menuPage == 3) {
+                // one line: icon + label (bottom row, and the ⚙ panel)
+                textPaint.textSize = if (menuPage == 3) 0.32f * u else 0.3f * u
                 canvas.drawText(b.icon + "  " + b.label, b.rect.centerX(),
                     b.rect.centerY() - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
             } else {
@@ -591,6 +575,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
 
     private val EM_EMOJI = 0
     private val EM_TAB = 1
+    private val EMOJI_HITS = 7                     // matches shown in the bar while searching
     private val EM_ABC = 2
     private val EM_DEL = 3
 
@@ -627,11 +612,11 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         val sideW = bar.width() * 0.15f
         out += EmojiTarget(EM_ABC, rect = RectF(bar.left, bar.top, bar.left + sideW, bar.bottom))
         out += EmojiTarget(EM_DEL, rect = RectF(bar.right - sideW, bar.top, bar.right, bar.bottom))
-        val tabs = listOf("🕘") + EmojiData.pages.map { it.first }
+        val tabs = listOf("🔍", "🕘") + EmojiData.pages.map { it.first }
         val tabW = (bar.width() - 2 * sideW) / tabs.size
         tabs.forEachIndexed { i, icon ->
             val l = bar.left + sideW + i * tabW
-            out += EmojiTarget(EM_TAB, icon, page = i - 1, rect = RectF(l, bar.top, l + tabW, bar.bottom))
+            out += EmojiTarget(EM_TAB, icon, page = i - 2, rect = RectF(l, bar.top, l + tabW, bar.bottom))
         }
         return out
     }
@@ -717,7 +702,25 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         val areaL = slotLeft()
         val areaW = width - langW - padX - areaL
         val p = preview ?: barMessage
-        if (p != null) {
+        val q = emojiSearch
+        if (q != null) {
+            // 🔍 emoji search: what you've typed, then the matches
+            val qW = areaW * 0.3f
+            textPaint.textSize = 0.28f * u
+            textPaint.color = Color.rgb(200, 200, 205)
+            canvas.drawText(ellipsize("🔍 " + q.ifEmpty { "type…" }, qW * 0.95f), areaL + qW / 2f, mid2, textPaint)
+            textPaint.color = Color.WHITE
+            textPaint.textSize = 0.4f * u
+            val cell = (areaW - qW) / EMOJI_HITS
+            val mid3 = barH * 0.5f - (textPaint.descent() + textPaint.ascent()) / 2
+            if (emojiHits.isEmpty() && q.isNotEmpty()) {
+                textPaint.textSize = 0.26f * u
+                textPaint.color = Color.rgb(150, 150, 160)
+                canvas.drawText("no match", areaL + qW + (areaW - qW) / 2f, mid2, textPaint)
+                textPaint.color = Color.WHITE
+            }
+            for ((i, e) in emojiHits.take(EMOJI_HITS).withIndex()) canvas.drawText(e, areaL + qW + cell * (i + 0.5f), mid3, textPaint)
+        } else if (p != null) {
             textPaint.color = if (preview != null) Color.rgb(255, 140, 130) else Color.rgb(200, 200, 205)
             canvas.drawText(ellipsize(p, areaW * 0.96f), areaL + areaW / 2f, mid2, textPaint)
             textPaint.color = Color.WHITE
@@ -1183,7 +1186,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         }
         val h = k.hold ?: return
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        if (k.type == KType.MODE) { floatCard = 2; mode = Mode.DONE; return }
+        if (k.type == KType.MODE) { actions.onSymbols(); mode = Mode.DONE; return }
         if (k.alts.isEmpty()) {
             actions.onText(h)
             mode = Mode.DONE
@@ -1215,7 +1218,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             Mode.EMOJI -> emojiTarget?.let { t ->
                 when (t.kind) {
                     EM_EMOJI -> actions.onEmoji(t.value)
-                    EM_TAB -> { emojiPage = t.page; invalidate() }
+                    EM_TAB -> if (t.page == -2) actions.onEmojiSearch() else { emojiPage = t.page; invalidate() }
                     EM_ABC -> actions.onLetters()
                 }
             }
@@ -1267,7 +1270,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 k.type == KType.SPACE -> actions.onSpace()
                 k.type == KType.ENTER -> actions.onEnter()
                 k.label == HexLayout.PUNCT_CYCLE_KEY -> actions.onTap(k)
-                else -> Unit                     // faded keys do nothing
+                else -> numPad = false           // a faded key: back to letters
             }
             return
         }
@@ -1314,6 +1317,15 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
 
     private fun barTap(x: Float) {
         if (x > width - langW - padX * 2) { actions.onLanguage(); return }
+        if (emojiSearch != null && x >= slotLeft()) {
+            val areaW = width - langW - padX - slotLeft()
+            val qW = areaW * 0.3f
+            val off = x - slotLeft() - qW
+            if (off < 0) { actions.onEmojiSearchEnd(); return }          // tap the query: stop searching
+            val i = (off / ((areaW - qW) / EMOJI_HITS)).toInt()
+            emojiHits.getOrNull(i)?.let { actions.onEmoji(it) }
+            return
+        }
         if (x < slotLeft()) { if (listening) actions.onVoice() else actions.onQuill(); return }
         if (barMessage != null) return
         val i = ((x - slotLeft()) / slotW()).toInt()

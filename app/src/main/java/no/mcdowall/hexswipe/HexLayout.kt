@@ -12,7 +12,7 @@ enum class KType {
     ENTER,
     SPLIT,       // two halves: tap top half = top, bottom half = bottom, hold = hold
     CALC,        // letters page: opens the floating calculator
-    MODE,        // letters page: taps cycle & ( ), hold = floating symbols card
+    MODE,        // letters page: taps cycle & ( ), hold = symbol page
     MODE2,       // symbol pages: top half = other symbol page, bottom half = ABC
     ABC,         // back to letters
     SETTINGS,    // top-left edge: quick settings panel
@@ -80,7 +80,7 @@ object HexLayout {
         k += letter("f", offX(2), 2)
         k += letter("h", offX(3), 2)
         k += Key(KType.SPACE, "", offX(4), cy(2))
-        k += Key(KType.MODE, BRACKET_KEY, offX(5), cy(2), hold = "#€")   // taps: & then ( then ); hold: symbols card
+        k += Key(KType.MODE, BRACKET_KEY, offX(5), cy(2), hold = "#€")   // taps: & then ( then ); hold: symbol page
         k += Key(KType.SHIFT, "⇧", 0.25f, cy(2), edge = true)
         k += Key(KType.DELETE, "⌫", 6.75f, cy(2), edge = true)
         // Row 3: z s d n m j k
@@ -120,14 +120,13 @@ object HexLayout {
 
     /**
      * Tap 🧮: the number pad drawn over the letter keys (label → what it types), phone order.
-     * Keys not listed fade out, apart from 🧮 (back to letters), space, ⌫, ⏎ and the punctuation key.
+     * Keys not listed fade out (tapping one goes back to letters), apart from 🧮 (ABC), space, ⌫, ⏎ and punctuation.
      */
     val PAD = mapOf(
-        "w" to "(", "e" to "1", "t" to "2", "y" to "3", "i" to "+", "o" to "−",
-        "q" to ")", "a" to "%", "r" to "4", "g" to "5", "u" to "6", "l" to "×", "p" to "/",
-        "@:" to "£€$", "f" to "=", "h" to ".,",          // "@:" is AT_CYCLE_KEY
-        "d" to "7", "n" to "8", "m" to "9",
-        "v" to "0"
+        "w" to "+", "e" to "1", "t" to "2", "y" to "3", "i" to "4", "o" to "−",     // 1 – 4
+        "q" to "(", "a" to ")", "r" to "5", "g" to "6", "u" to "7", "l" to "×", "p" to "/",   // 5 – 7
+        "@:" to "£€$", "f" to "8", "h" to "9",          // 8 9   ("@:" is AT_CYCLE_KEY)
+        "s" to "%", "d" to ".,", "n" to "0", "m" to "="   // 0
     )
 
     /** Hold the space bar for Ctrl: these letters become shortcuts (id, symbol); the rest type as usual. */

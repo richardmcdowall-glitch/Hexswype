@@ -107,8 +107,8 @@
       <tr><td>. , ! key</td><td>taps: . → , → ! (every page) · hold: ?</td></tr>
       <tr><td>@: key</td><td>taps: @ → : · hold: "" with the cursor between</td></tr>
       <tr><td>Colours</td><td>lighter grey = something extra on hold (Enter, &amp;(), punctuation) · yellow = space and calculator</td></tr>
-      <tr><td>&amp;() key</td><td>taps: &amp; → ( → ) · hold: card with quotes, « », # € £ …</td></tr>
-      <tr><td>Calculator key</td><td>tap: numbers over the keys in phone order, the rest fades (spaces around numbers, + and −; . → , and hold for &amp;; £ → € → $) · tap ABC to go back · hold: calculator · number boxes open the pad by themselves</td></tr>
+      <tr><td>&amp;() key</td><td>taps: &amp; → ( → ) · hold: the symbol page</td></tr>
+      <tr><td>Calculator key</td><td>tap: numbers over the keys (1–4, 5–7, 8 9, 0 down the rows), the rest fades (spaces around numbers, + and −; . → , and hold for &amp;; £ → € → $) · ABC or any faded key goes back · hold: calculator · number boxes open the pad by themselves</td></tr>
       <tr><td>Capitals</td><td>flick up on a letter · shift once / twice for caps lock</td></tr>
       <tr><td>Delete</td><td>tap = one letter · drag left = wipe, back right = undo · drag up = restore</td></tr>
       <tr><td>↔ space</td><td>drag = move cursor (hold at the edge to keep going) · hold = Ctrl · double-tap = cursor mode (trackpad)</td></tr>
@@ -118,7 +118,7 @@
       <tr><td>Bar</td><td>🪶 tap = handwriting, hold = voice · EN/NO language · blue word = autocorrect (delete undoes)</td></tr>
       <tr><td>Calculator in text</td><td>=125*12 → tap the answer</td></tr>
       <tr><td>Brackets</td><td>( gives () · ) steps over · ⌫ removes an empty pair</td></tr>
-      <tr><td>Hold Enter</td><td>emoji</td></tr>
+      <tr><td>Hold Enter</td><td>emoji · 🔍 tab: type to search</td></tr>
       <tr><td>Sending</td><td>where ⏎ sends, HexSwipe checks spelling first · ⏎ again sends anyway</td></tr>
     </table>
   </details>
@@ -281,16 +281,16 @@ const LESSONS = [
       c.bar('flick: O'); await c.wait(400); await holdKey(c, 'b', 'B');
       for (const k of ['e', 'r', 'g', 'e', 'n']) await tapKey(c, k, k); c.bar('hold: Bergen'); } },
   { id: 'numbers', icon: '🔢', title: 'Numbers with the calculator',
-    how: 'Tap the yellow calculator key: numbers appear on the keys in phone order (1 2 3 on the top row, 4 5 6 below, 7 8 9 under that, 0 at the bottom) with + − × / % ( ) = and £ € $, and the other keys fade. Numbers, + and − get a space either side. Tap <kbd>. ,</kbd> once for a point, twice for a comma; hold it for &amp;. Tap <kbd>ABC</kbd> (the calculator key) to go back. Boxes that want a number open the pad by themselves. Hold the calculator key instead for the calculator: work out a sum and tap <b>Insert ⤓</b> to put the answer in. Drag its display to move it; tap outside to close.',
+    how: 'Tap the yellow calculator key: numbers appear on the keys: 1 – 4 on the top row, 5 – 7 on the next, 8 9 in the middle, 0 below with + − × / % ( ) = and £ € $, and the other keys fade. Numbers, + and − get a space either side. Tap <kbd>. ,</kbd> once for a point, twice for a comma; hold it for &amp;. Tap <kbd>ABC</kbd> (the calculator key) or any faded key to go back. Boxes that want a number open the pad by themselves. Hold the calculator key instead for the calculator: work out a sum and tap <b>Insert ⤓</b> to put the answer in. Drag its display to move it; tap outside to close.',
     goal: 'Type <em>2026</em> with the calculator pad', check: v => /2026/.test(v),
-    demo: async c => { await tapKey(c, 'calc', '🖩'); c.bar('numbers on the keys'); for (const [k, n] of [['t', '2'], ['v', '0'], ['t', '2'], ['u', '6']]) await tapKey(c, k, n); c.bar('2026'); } },
+    demo: async c => { await tapKey(c, 'calc', '🖩'); c.bar('numbers on the keys'); for (const [k, n] of [['t', '2'], ['n', '0'], ['t', '2'], ['g', '6']]) await tapKey(c, k, n); c.bar('2026'); } },
   { id: 'norsk', icon: '🇳🇴', title: 'Æ, Ø and Å',
     how: 'Hold <kbd>o</kbd> for ø, or tap it quickly: o → oo → ø. Hold <kbd>a</kbd> and slide to pick å or æ, or tap: a → aa → å → æ.',
     goal: 'Type <em>blåbær</em>', check: v => /blåbær/i.test(v),
     demo: async c => { c.lang('NO'); await choose(c, 'a', ['å', 'æ'], 0); await choose(c, 'a', ['å', 'æ'], 1);
       for (const t of ['o', 'oo', 'ø']) await tapKey(c, 'o', t); c.bar('blåbær  ·  ø'); } },
   { id: 'punct', icon: '❗', title: 'Punctuation and brackets',
-    how: 'The lighter grey <kbd>. , !</kbd> key (left of <kbd>⏎</kbd>, on every page): one tap <kbd>.</kbd> two quick taps <kbd>,</kbd> three <kbd>!</kbd>; hold it for <kbd>?</kbd>. The <kbd>@:</kbd> key: @ → :, and hold it for a pair of speech marks with the cursor inside. The <kbd>&amp;()</kbd> key: &amp; → ( → ). &amp; always gets a space either side; brackets close themselves, and ⌫ on an empty () removes both. Hold <kbd>&amp;()</kbd> for a card with quotes, « », # € £ and more. Lighter grey keys have something extra when you hold them.',
+    how: 'The lighter grey <kbd>. , !</kbd> key (left of <kbd>⏎</kbd>, on every page): one tap <kbd>.</kbd> two quick taps <kbd>,</kbd> three <kbd>!</kbd>; hold it for <kbd>?</kbd>. The <kbd>@:</kbd> key: @ → :, and hold it for a pair of speech marks with the cursor inside. The <kbd>&amp;()</kbd> key: &amp; → ( → ). &amp; always gets a space either side; brackets close themselves, and ⌫ on an empty () removes both. Hold <kbd>&amp;()</kbd> for the symbol page. Lighter grey keys have something extra when you hold them.',
     goal: 'Write a question <em>?</em> and an exclamation <em>!</em>', check: v => v.includes('?') && v.includes('!'),
     demo: async c => { for (const t of ['.', ',', '!']) await tapKey(c, '?', t); await holdKey(c, '?', '?'); for (const t of ['@', ':']) await tapKey(c, '@', t);
       await holdKey(c, '@', '""'); for (const t of ['&', '(', ')']) await tapKey(c, 'mode', t); } },
@@ -327,7 +327,7 @@ const LESSONS = [
     demo: async c => { await tapKey(c, 'calc', '🖩'); c.bar('=125×12'); await c.wait(700);
       c.bar('= 1500', true); await c.wait(600); } },
   { id: 'emoji', icon: '😊', title: 'Emoji',
-    how: 'Hold <kbd>⏎</kbd> for emoji. Your recent emoji come first; tabs along the bottom change page.',
+    how: 'Hold <kbd>⏎</kbd> for emoji. Your recent emoji come first; tabs along the bottom change page. Tap 🔍 and type a word (heart, laugh, kaffe, takk…) – matches appear in the bar; tap one to add it. ⏎ or tapping the search word stops searching.',
     goal: 'Add any emoji', check: v => emojiRe.test(v),
     demo: async c => { await holdKey(c, 'enter', '😊');
       c.bar('😀 😂 🥰 👍 🎉 ❤️'); await c.wait(900); } },

@@ -19,9 +19,9 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | Delete key | drag up | restore the last deleted text |
 | Space (yellow) | tap | space (very short or sliding brushes are ignored – switch in ⚙) |
 | Colours | | lighter grey keys have something extra on hold (&() card, ? on the punctuation key, emoji on Enter – Enter shows a small 😊); yellow = space and calculator |
-| Calculator key (yellow) | tap / hold | tap: numbers drawn over the keys in phone order (1 2 3 on the top row … 0 at the bottom), with + − × / % ( ) = and a £ → € → $ key; the other keys fade. Numbers, + and − get a space either side (switch in ⚙); the . , key gives . then , on a quick second tap, and & on hold; tap ABC to go back. Boxes that want a number open it by themselves, without the spaces · hold: calculator – work out a sum, then Insert |
+| Calculator key (yellow) | tap / hold | tap: numbers drawn over the keys 1 – 4 on the top row, 5 – 7 below, 8 9 in the middle row, 0 under that, with + − × / % ( ) = and a £ → € → $ key; the other keys fade. Numbers, + and − get a space either side (switch in ⚙); the . , key gives . then , on a quick second tap, and & on hold; tap ABC or any faded key to go back. Boxes that want a number open it by themselves, without the spaces · hold: calculator – work out a sum, then Insert |
 | Right space (↔) | drag left or right | move the cursor; hold at the screen edge to keep it moving (speeds up). Hold: Ctrl (see below). Double-tap: cursor mode – the whole keyboard is a trackpad; double-tap again to finish |
-| Enter | hold | emoji |
+| Enter | hold | emoji; the 🔍 tab searches – type a word (English or Norwegian everyday words), tap a match in the bar |
 | Calculator | type =sum, e.g. =125*12 or =1500*1,25 | answer in the bar; tap it to replace the sum, or the second option to keep "sum = answer". Works with + - * / × ÷ ^ % and brackets |
 | Ctrl (hold ↔, other thumb taps a key; or hold, let go, then tap) | C X V A S T H K U E | copy, cut, paste, select all, web search, translate (detects Norwegian or English and turns it into the other; on the phone, language packs download once), highlight word (again = next word too), clipboard history (last 10), change case, spell check. Shortcut keys show their symbols; the rest fade |
 | ⚙ (top left) | tap | quick settings over the keys: autocorrect, check before sending, spaces round numbers, ignore space brushes; My words, Notes for Claude, all settings, guide |
@@ -30,7 +30,7 @@ Typewise-style hexagon keyboard for Android with swipe typing (English and Norwe
 | Suggestion bar | tap a word | swap the swiped word |
 | Suggestion bar, left end | 🪶 tap / hold | handwriting pad (Google ML Kit, on-device) / voice typing (follows EN/NO) |
 | Suggestion bar, right end | EN / NO | which language ranks first (both are always active) |
-| &() key (right of the right space) | quick taps / hold | & → ( → ) / floating card with brackets, quotes, « », # € £ and a link to the symbol page |
+| &() key (right of the right space) | quick taps / hold | & → ( → ) / the symbol page |
 | & | anywhere | always typed with a space before and after |
 | Brackets | ( [ { | close themselves; typing the closing one steps over it; ⌫ on an empty pair removes both |
 | Spell check | Ctrl + E (hold ↔, tap E) | steps through unknown words, repeated words, EN/NO mix-ups (its/it's, then/than, could of, og/å, de/dem, når/da), spacing, missing capitals, unclosed brackets/quotes: tap the fix, Skip, or + My word. Runs on the phone |
