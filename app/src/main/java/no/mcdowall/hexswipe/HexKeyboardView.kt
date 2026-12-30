@@ -33,9 +33,10 @@ interface KeyboardActions {
     fun onDeleteDragEnd()
     fun onRestorePreview(): String?
     fun onRestore()
-    fun onEditMenu()                       // hold ↔: copy, cut, paste, clipboard, search, case
+    fun onCtrl(id: String)                 // hold ↔ (Ctrl) + a letter, or hold ↶ / ↷: copy, paste, undo …
     fun onCalcType(text: String)           // calculator: type into the text (a space goes before the first entry)
-    fun onCalcComma()                      // calculator Type mode: , and a quick second tap gives &
+    fun onCalcComma()                      // number pad Type mode: . and a quick second tap gives ,
+    fun onCalcAmp()                        // number pad: hold . , for &
     fun onCalcClosed()                     // calculator closed: a space goes after what it typed
     fun onMenu(id: String)
     fun onSpaceDoubleTap()                 // double-tap ↔: cursor (trackpad) mode on
@@ -81,7 +82,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         set(v) { field = v; invalidate() }
     var barMessage: String? = null                 // voice / status text in the bar
         set(v) { field = v; invalidate() }
-    var menuPage = 0                               // 0 none, 1 edit menu, 2 clipboard history
+    var menuPage = 0                               // 0 none, 2 clipboard history (Ctrl + K)
         set(v) { field = v; invalidate() }
     var clips: List<String> = emptyList()
     var padMode = 0                                // 0 off, 1 cursor mode (double-tap ↔)
@@ -123,7 +124,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private val cKeyPressed = Color.rgb(62, 84, 128)      // light blue tint
     private val cAccent = Color.rgb(120, 160, 255)
     private val cCalc = Color.rgb(236, 214, 132)           // yellow: space bars, = on the calculator
-    private val cMenu = Color.rgb(98, 98, 104)            // lighter grey: Enter, ( ) " and punctuation – keys with something extra on hold
+    private val cMenu = Color.rgb(98, 98, 104)            // lighter grey: Enter, &() and punctuation – keys with something extra on hold
     private val cSelected = Color.rgb(30, 98, 168)        // blue: caps lock, chosen item in a hold menu
     private val cOnYellow = Color.rgb(40, 36, 20)
     private val cSplitTop = Color.rgb(80, 80, 84)
@@ -168,10 +169,13 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private var dragFromX = 0f
     private var dragFromShift = 0f
 
-    // buttons of the edit menu / clipboard panel
+    // buttons of the clipboard panel
     private class PanelButton(val id: String, val icon: String, val label: String, val rect: RectF)
     private var panelTarget: PanelButton? = null
-    private var menuArmed = false                 // ↔ held long enough to open the edit menu
+    // Ctrl: 0 off, 1 while ↔ is held, 2 latched for the next key after letting go of ↔
+    var ctrl = 0
+        set(v) { field = v; invalidate() }
+    private var ctrlUsed = false                  // a shortcut was used during this hold
 
     // what a touch on the emoji panel hit
     private class EmojiTarget(val kind: Int, val value: String = "", val page: Int = 0, val rect: RectF)
@@ -213,7 +217,27 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private val uiHandler = Handler(Looper.getMainLooper())
     private val longPress = Runnable { fireLongPress() }
     private val spaceHold = Runnable {
-        if (mode == Mode.KEY) { menuArmed = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+        if (mode == Mode.KEY) { ctrl = 1; ctrlUsed = false; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+    }
+    // ↶ / ↷ need a longer hold, so they don't fire by accident
+    private val undoHold = Runnable {
+        val k = downKey ?: return@Runnable
+        if (mode != Mode.KEY) return@Runnable
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        actions.onCtrl(if (k.type == KType.UNDO) "undo" else "redo")
+        mode = Mode.DONE
+        pressed = null
+        invalidate()
+    }
+    // number pad: hold the . , key for &
+    private val floatHold = Runnable {
+        if (mode == Mode.FLOAT && floatTarget?.id == ",") {
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            actions.onCalcAmp()
+            mode = Mode.DONE
+            floatTarget = null
+            invalidate()
+        }
     }
 
     // ---------------------------------------------------------------- layout
@@ -370,7 +394,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             out += PanelButton("display", "", "", RectF(c.left + g, dispTop, c.right - g, dispBottom))
             // keys
             val rows = listOf(
-                listOf(if (calcTyping) "␣" else "C", "( )", "%", "÷"),
+                listOf(if (calcTyping) "␣" else "C", "( )", "%", "/"),
                 listOf("1", "2", "3", "×"),               // phone order: 1 2 3 at the top
                 listOf("4", "5", "6", "−"),
                 listOf("7", "8", "9", "+"),
@@ -383,7 +407,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 row.forEachIndexed { col, label ->
                     val l = c.left + g + col * cellW
                     val t = gridTop + r * cellH
-                    val shown = if (calcTyping && label == ",") ", &" else label   // Type mode: quick taps , → &
+                    val shown = if (calcTyping && label == ",") ". ,  &" else label   // Type mode: taps . → , · hold &
                     out += PanelButton(label, "", shown, RectF(l, t, l + cellW - g, t + cellH - g))
                 }
             }
@@ -391,7 +415,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             val rows = listOf(
                 listOf("(", ")", "[", "]", "{", "}"),
                 listOf("\"", "'", "«", "»", "“", "”"),
-                listOf("&", "#", "%", "_", "/", "\\"),
+                listOf("#", "%", "_", "&", "/", "\\"),
                 listOf("€", "£", "$", "~", "^", "|")
             )
             val bottomH = 0.7f * u
@@ -474,7 +498,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
 
     /** The live answer, when the sum has an operator and works out. */
     private fun calcResult(): String? {
-        if (calcExpr.none { it in "+-×÷%" }) return null
+        if (calcExpr.none { it in "+-×÷/%" }) return null
         val v = Calculator.evaluate(calcExpr) ?: return null
         return Calculator.format(v, languageLabel == "NO" || calcExpr.contains(','))
     }
@@ -519,7 +543,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         }
     }
 
-    // ---------------------------------------------------------------- edit menu / clipboard
+    // ---------------------------------------------------------------- clipboard history (Ctrl + K)
 
     private fun panelButtons(): List<PanelButton> {
         val out = ArrayList<PanelButton>()
@@ -528,21 +552,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         val gridH = panelH - rowH
         val top = barH + gridH
         val gap = 0.08f * u
-        if (menuPage == 1) {
-            val items = listOf(
-                Triple("copy", "📋", "Copy"), Triple("cut", "✂️", "Cut"), Triple("paste", "📥", "Paste"),
-                Triple("clips", "🗂️", "Clipboard"), Triple("selectall", "▦", "Select all"),
-                Triple("search", "🔍", "Search"), Triple("case", "🔠", "Aa → AA"), Triple("check", "✓", "Check")
-            )
-            val w = width / 4f
-            val h = gridH / 2f
-            items.forEachIndexed { i, (id, icon, label) ->
-                val l = (i % 4) * w
-                val t = barH + (i / 4) * h
-                out += PanelButton(id, icon, label, RectF(l + gap, t + gap, l + w - gap, t + h - gap))
-            }
-            out += PanelButton("close", "✖", "Close", RectF(gap, top + gap, width - gap, top + rowH - gap))
-        } else {
+        run {
             val w = width / 2f
             val h = gridH / 5f
             clips.take(10).forEachIndexed { i, c ->
@@ -550,8 +560,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 val t = barH + (i / 2) * h
                 out += PanelButton("clip:$i", "", c.replace('\n', ' '), RectF(l + gap, t + gap, l + w - gap, t + h - gap))
             }
-            out += PanelButton("back", "←", "Back", RectF(gap, top + gap, width / 2f - gap, top + rowH - gap))
-            out += PanelButton("close", "✖", "Close", RectF(width / 2f + gap, top + gap, width - gap, top + rowH - gap))
+            out += PanelButton("close", "✖", "Close", RectF(gap, top + gap, width - gap, top + rowH - gap))
         }
         return out
     }
@@ -806,6 +815,15 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         }
 
         val base = cy - (textPaint.descent() + textPaint.ascent()) / 2
+        val sc = if (ctrl > 0 && k.type == KType.LETTER) HexLayout.CTRL[k.label] else null
+        if (sc != null) {
+            // Ctrl on: the shortcut's symbol, with its letter small underneath
+            textPaint.textSize = 0.4f * u
+            canvas.drawText(sc.second, cx, cy + 0.06f * u, textPaint)
+            textPaint.textSize = letterSize
+            canvas.drawText(k.label.uppercase(), cx, cy + 0.33f * u, smallPaint)
+            return
+        }
         when (k.type) {
             KType.LETTER -> {
                 val label = if (shiftState > 0) k.label.uppercase() else k.label
@@ -844,7 +862,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 }
             }
             KType.MODE -> {
-                // ( ) " key (taps cycle), with what holding gives (symbols card) small on top
+                // &() key (taps cycle), with what holding gives (symbols card) small on top
                 textPaint.textSize = 0.34f * u
                 canvas.drawText(k.label, cx, cy - (textPaint.descent() + textPaint.ascent()) / 2 + 0.05f * u, textPaint)
                 textPaint.textSize = letterSize
@@ -866,6 +884,13 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 }
             }
             KType.DELETE, KType.ABC -> canvas.drawText(k.label, cx, base, textPaint)
+            KType.UNDO, KType.REDO -> {
+                textPaint.textSize = 0.34f * u
+                textPaint.color = Color.rgb(170, 170, 176)
+                canvas.drawText(k.label, cx, cy - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
+                textPaint.color = Color.WHITE
+                textPaint.textSize = letterSize
+            }
             KType.ENTER -> {
                 canvas.drawText(k.label, cx, base + 0.06f * u, textPaint)
                 canvas.drawText("😊", cx, cy - 0.2f * u, smallPaint)      // hold = emoji
@@ -876,7 +901,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
                 textPaint.color = cOnYellow
                 val grey = smallPaint.color
                 smallPaint.color = cOnYellow
-                canvas.drawText("↔", cx, mid - 0.08f * u, textPaint)       // drag to move the cursor
+                canvas.drawText(if (ctrl > 0) "Ctrl" else "↔", cx, mid - 0.08f * u, textPaint)   // drag: cursor · hold: Ctrl
                 canvas.drawText(languageLabel, cx, cy + 0.27f * u, smallPaint)
                 smallPaint.color = grey
                 textPaint.color = Color.WHITE
@@ -895,9 +920,15 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> start(e, 0)
             MotionEvent.ACTION_POINTER_DOWN -> {
-                // Second thumb lands: finish the first touch as a tap, track the new one.
-                finish()
-                start(e, e.actionIndex)
+                if (ctrl == 1 && downKey?.type == KType.SPACE) {
+                    // ↔ held as Ctrl: the other thumb's key is a shortcut (or types as usual)
+                    val k = HexLayout.hit(keys, ux(e.getX(e.actionIndex)), uy(e.getY(e.actionIndex)))
+                    if (k != null) ctrlKey(k)
+                } else {
+                    // Second thumb lands: finish the first touch as a tap, track the new one.
+                    finish()
+                    start(e, e.actionIndex)
+                }
             }
             MotionEvent.ACTION_MOVE -> {
                 val i = e.findPointerIndex(pointerId)
@@ -958,6 +989,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             }
             floatTarget = b
             mode = Mode.FLOAT
+            if (b.id == ",") uiHandler.postDelayed(floatHold, holdMs)
             dragFromX = x; dragFromShift = calcShift
             performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             invalidate()
@@ -991,6 +1023,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         mode = if (k.type == KType.DELETE) Mode.DELETE else Mode.KEY
         if (k.type == KType.SPACE) uiHandler.postDelayed(spaceHold, holdMs + 100L)
         if (k.type == KType.ENTER) uiHandler.postDelayed(enterHold, holdMs + 100L)
+        if (k.type == KType.UNDO || k.type == KType.REDO) uiHandler.postDelayed(undoHold, holdMs * 3)
         if (k.type == KType.LETTER || k.type == KType.CHAR || k.type == KType.SPLIT || k.type == KType.MODE || k.type == KType.CALC) {
             uiHandler.postDelayed(longPress, holdMs)
         }
@@ -1040,7 +1073,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             }
             KType.SPACE -> {
                 // drag to move the cursor; hold at the left or right edge to keep it moving
-                if (mode == Mode.KEY && abs(dx) > 0.25f) { mode = Mode.SPACE_DRAG; uiHandler.removeCallbacks(spaceHold) }
+                if (mode == Mode.KEY && ctrl != 1 && abs(dx) > 0.25f) { mode = Mode.SPACE_DRAG; uiHandler.removeCallbacks(spaceHold) }
                 if (mode == Mode.SPACE_DRAG) {
                     val target = (dx / 0.32f).toInt()
                     if (target != cursorSteps) { actions.onCursor(target - cursorSteps); cursorSteps = target }
@@ -1129,7 +1162,10 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
     private fun finish() {
         uiHandler.removeCallbacks(longPress)
         uiHandler.removeCallbacks(spaceHold)
+        uiHandler.removeCallbacks(undoHold)
+        uiHandler.removeCallbacks(floatHold)
         val k = downKey
+        val latched = ctrl == 2
         when (mode) {
             Mode.BAR -> barTap(downX)
             Mode.PANEL -> panelTarget?.let { if (handwriting && menuPage == 0) actions.onHandwritingKey(it.id) else actions.onMenu(it.id) }
@@ -1151,7 +1187,12 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             Mode.SWIPE -> actions.onSwipe(path.toFloatArray())
             Mode.KEY -> if (k != null) {
                 when {
-                    menuArmed -> actions.onEditMenu()
+                    ctrl == 1 && k.type == KType.SPACE -> {
+                        // let go of ↔: if no shortcut was used, Ctrl stays on for the next key
+                        ctrl = if (ctrlUsed) 0 else 2
+                        reset(); return
+                    }
+                    latched -> { ctrl = 0; if (k.type != KType.SPACE) ctrlKey(k) }
                     enterArmed -> actions.onEmojiPanel()
                     else -> tap(k)
                 }
@@ -1160,7 +1201,22 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             Mode.DELETE_DRAG -> if (deleteCount == 0 && restoreArmed) actions.onRestore() else actions.onDeleteDragEnd()
             else -> Unit
         }
+        if (latched) ctrl = 0              // Ctrl was for one key only (a swipe or anything else ends it too)
         reset()
+    }
+
+    /** A key pressed with Ctrl: its shortcut, or the key as usual if it has none. */
+    private fun ctrlKey(k: Key) {
+        val sc = if (k.type == KType.LETTER) HexLayout.CTRL[k.label] else null
+        if (sc != null) {
+            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            ctrlUsed = true
+            actions.onCtrl(sc.first)
+        } else if (k.type == KType.LETTER || k.type == KType.CHAR || k.type == KType.MODE) {
+            actions.onTap(k)
+        } else if (k.type == KType.DELETE) {
+            actions.onDeleteTap()
+        }
     }
 
     private fun tap(k: Key) {
@@ -1191,6 +1247,7 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
             KType.SHIFT -> if (k.label.isNotEmpty()) actions.onShift()
             KType.ENTER -> actions.onEnter()
             KType.DELETE -> actions.onDeleteTap()
+            KType.UNDO, KType.REDO -> Unit     // needs a long hold (undoHold)
         }
     }
 
@@ -1211,6 +1268,8 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         uiHandler.removeCallbacks(longPress)
         uiHandler.removeCallbacks(spaceHold)
         uiHandler.removeCallbacks(enterHold)
+        uiHandler.removeCallbacks(undoHold)
+        uiHandler.removeCallbacks(floatHold)
         enterArmed = false
         mode = Mode.NONE
         pointerId = -1
@@ -1223,7 +1282,6 @@ class HexKeyboardView(context: Context, private val actions: KeyboardActions) : 
         floatTarget = null
         uiHandler.removeCallbacks(edgeCursor)
         cursorTicks = 0
-        menuArmed = false
         panelTarget = null
         restoreArmed = false
         preview = null

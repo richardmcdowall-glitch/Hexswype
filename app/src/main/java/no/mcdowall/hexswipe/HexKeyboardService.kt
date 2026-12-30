@@ -208,9 +208,12 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             variation != InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS &&
             variation != InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS &&
             variation != InputType.TYPE_TEXT_VARIATION_URI
+        val cls = type and InputType.TYPE_MASK_CLASS
+        numericField = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME
         applyLayout()
         updateAutoCaps()
         refreshTyping()
+        if (::view.isInitialized) { view.ctrl = 0; if (numericField) view.floatCard = 1 }   // number box: the number pad
         main.postDelayed({ captureClip() }, 600)
     }
 
@@ -469,11 +472,17 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             var t = items[cycIndex]
             if (cycAllCaps) t = t.uppercase() else if (cycUpper) t = t.replaceFirstChar { it.uppercaseChar() }
             if (cycSpace) t += " "
+            if (t == "&") {
+                // & is spaced: look at the character before what the last tap typed
+                val prev = ic.getTextBeforeCursor(cycTail.length + 1, 0)?.toString() ?: ""
+                t = if (prev.length <= cycTail.length || prev[0].isWhitespace()) "& " else " & "
+            }
+            if (t == "(" && cycTail.startsWith(" ")) t = " ("     // keep the gap the spaced & had
             ic.beginBatchEdit()
             ic.deleteSurroundingText(cycTail.length, cycAfter.length)
             ic.commitText(t, 1)
             cycAfter = ""
-            val close = closing[t]
+            val close = closing[t.trim()]
             if (close != null && pairFits()) { ic.commitText(close, 0); cycAfter = close }
             ic.endBatchEdit()
             cycTail = t
@@ -486,8 +495,10 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         onText(items[0])
         cycKey = key; cycIndex = 0; cycTime = now; cycAfter = ""; cycAllCaps = capsLock
         val first = items[0]
-        val before = ic.getTextBeforeCursor(first.length + 1, 0)?.toString() ?: ""
+        val before = ic.getTextBeforeCursor(first.length + 2, 0)?.toString() ?: ""
+        cycSpace = false
         when {
+            first == "&" && before.endsWith("& ") -> cycTail = if (before.endsWith(" & ")) " & " else "& "
             !first[0].isLetterOrDigit() && before.endsWith("$first ") -> { cycTail = "$first "; cycSpace = true }
             before.lowercase().endsWith(first.lowercase()) -> { cycTail = before.takeLast(first.length); cycSpace = false }
             else -> { cycKey = null; cycTail = "" }
@@ -503,6 +514,13 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         lastCorrection = null
         val wasSwipe = composing != null
         commitComposing()
+        if (text == "\"\"") {
+            // hold @: — a pair of speech marks with the cursor between them
+            ic.commitText("\"", 1)
+            ic.commitText("\"", 0)
+            spaceJustTyped = false
+            return
+        }
         if (text == "&") {
             ic.commitText(ampersand(), 1)
             spaceJustTyped = true
@@ -950,7 +968,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         refreshTyping()
     }
 
-    // ---------------------------------------------------------------- edit menu + calculator
+    // ---------------------------------------------------------------- Ctrl shortcuts + calculator
 
     /** Absolute selection start/end in the field, or null if the app doesn't say. */
     private fun selection(): Pair<Int, Int>? {
@@ -961,20 +979,22 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         return minOf(a, b) to maxOf(a, b)
     }
 
-    /** Hold ↔: the edit menu. */
-    override fun onEditMenu() {
-        commitComposing()
-        lastCorrection = null
-        spaceJustTyped = false
-        view.clips = clips.toList()
-        view.menuPage = 1
-    }
-
     // 🧮 calculator: numbers it types get a space before and after
     private var calcTyped = false
+    private var numericField = false   // the app asked for numbers (amount, phone, PIN …)
 
     override fun onCalcType(text: String) {
         val ic = currentInputConnection ?: return
+        if (numericField) { commitComposing(); ic.commitText(text, 1); return }     // number boxes: just the characters
+        if (text == "+" || text == "-") {
+            // + and − always with a space either side
+            commitComposing()
+            val b = ic.getTextBeforeCursor(1, 0)
+            ic.commitText((if (b.isNullOrEmpty() || b[0].isWhitespace()) "" else " ") + text + " ", 1)
+            calcTyped = true
+            spaceJustTyped = false
+            return
+        }
         if (!calcTyped) {
             commitComposing()
             val b = ic.getTextBeforeCursor(1, 0)
@@ -984,7 +1004,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         onText(text)
     }
 
-    // Type mode comma: a quick second tap turns , into &
+    // Type mode . , key: a quick second tap turns . into ,
     private var commaTime = 0L
     private var commaTail = ""
 
@@ -993,18 +1013,23 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
         val now = SystemClock.uptimeMillis()
         if (now - commaTime < 700 && commaTail.isNotEmpty() &&
             ic.getTextBeforeCursor(commaTail.length, 0)?.toString() == commaTail) {
+            val next = if (commaTail.trim() == ".") commaTail.replace('.', ',') else commaTail.replace(',', '.')
             ic.beginBatchEdit()
             ic.deleteSurroundingText(commaTail.length, 0)
-            val next = if (commaTail.trim() == ",") ampersand() else ","
             ic.commitText(next, 1)
             ic.endBatchEdit()
             commaTail = next
-            spaceJustTyped = next.endsWith(" ")
         } else {
-            onCalcType(",")
-            commaTail = if (ic.getTextBeforeCursor(2, 0)?.toString() == ", ") ", " else ","
+            onCalcType(".")
+            commaTail = if (ic.getTextBeforeCursor(2, 0)?.toString() == ". ") ". " else "."
         }
         commaTime = now
+    }
+
+    override fun onCalcAmp() {
+        if (numericField) return
+        calcTyped = true
+        onText("&")
     }
 
     /** & always with a space before and after. */
@@ -1015,6 +1040,7 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
 
     override fun onCalcClosed() {
         if (!calcTyped) return
+        if (numericField) { calcTyped = false; return }
         calcTyped = false
         val ic = currentInputConnection ?: return
         val b = ic.getTextBeforeCursor(1, 0)
@@ -1024,6 +1050,83 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             spaceJustTyped = true      // so a following . or , still tucks in after the number
         }
         updateAutoCaps()
+    }
+
+    /** Ctrl shortcuts (hold ↔ + letter) and the ↶ ↷ keys. */
+    override fun onCtrl(id: String) {
+        stopProof()
+        commitComposing()
+        lastCorrection = null
+        spaceJustTyped = false
+        when (id) {
+            "undo" -> ctrlKey(KeyEvent.KEYCODE_Z)
+            "redo" -> ctrlKey(KeyEvent.KEYCODE_Z, shiftToo = true)
+            "highlight" -> highlightWord()
+            "translate" -> translate()
+            else -> onMenu(id)            // copy, cut, paste, selectall, search, clips, case, check
+        }
+    }
+
+    /** Ctrl+key as if from a hardware keyboard: apps handle Ctrl+Z / Ctrl+Shift+Z as undo / redo. */
+    private fun ctrlKey(code: Int, shiftToo: Boolean = false) {
+        val ic = currentInputConnection ?: return
+        var meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+        if (shiftToo) meta = meta or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+        val now = SystemClock.uptimeMillis()
+        ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0, meta))
+        ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0, meta))
+    }
+
+    /** Ctrl+H: highlight the word at the cursor; again, and the highlight grows by the next word. */
+    private fun highlightWord() {
+        val ic = currentInputConnection ?: return
+        val et = ic.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = 20000 }, 0) ?: return
+        val t = et.text?.toString() ?: return
+        fun w(i: Int) = t[i].isLetterOrDigit() || t[i] == '\'' || t[i] == '-'
+        var a = minOf(et.selectionStart, et.selectionEnd).coerceIn(0, t.length)
+        var b = maxOf(et.selectionStart, et.selectionEnd).coerceIn(0, t.length)
+        if (a == b) {
+            while (a > 0 && w(a - 1)) a--
+            while (b < t.length && w(b)) b++
+            if (a == b) {                 // not in a word: take the next one
+                while (b < t.length && !w(b)) b++
+                a = b
+                while (b < t.length && w(b)) b++
+            }
+        } else {
+            while (b < t.length && !w(b)) b++
+            while (b < t.length && w(b)) b++
+        }
+        ic.setSelection(et.startOffset + a, et.startOffset + b)
+    }
+
+    /** Ctrl+T: Norwegian → English, on the phone. The highlighted text, or the whole box if nothing is. */
+    private fun translate() {
+        val ic = currentInputConnection ?: return
+        val et = ic.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = 20000 }, 0)
+        val sel = ic.getSelectedText(0)?.toString()
+        val range: Pair<Int, Int>
+        val text: String
+        if (!sel.isNullOrBlank()) {
+            range = selection() ?: return
+            text = sel
+        } else {
+            val all = et?.text?.toString() ?: return
+            if (all.isBlank()) return
+            range = et.startOffset to et.startOffset + all.length
+            text = all
+        }
+        flash("🌐 Translating…")
+        Translate.noToEn(text, { msg -> flash(msg) }) { out ->
+            main.post {
+                val ic2 = currentInputConnection
+                if (out == null || ic2 == null) { flash("Translation failed – check your connection the first time"); return@post }
+                ic2.beginBatchEdit()
+                ic2.setSelection(range.first, range.second)
+                ic2.commitText(out, 1)
+                ic2.endBatchEdit()
+            }
+        }
     }
 
     override fun onMenu(id: String) {
@@ -1048,7 +1151,6 @@ class HexKeyboardService : InputMethodService(), KeyboardActions {
             }
             id == "search" -> { webSearch(); close() }
             id == "case" -> changeCase()          // stays open: tap again to cycle
-            id == "back" -> view.menuPage = 1
             else -> close()
         }
         updateAutoCaps()
